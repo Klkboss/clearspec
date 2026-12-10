@@ -111,6 +111,21 @@ describe("pipeline", () => {
     expect(failed.mode).toBe("rules-only");
     expect(failed.points.length).toBeGreaterThan(5);
   });
+  it("an LLM Unclear point does not erase a fact the rules engine confirmed, but still raises a question", async () => {
+    const r = await analyze("Build a modern website quickly", {
+      propose: async () => [{ dimension: 1, label: "unclear", claim: "Project type", quote: "Build a modern website" }],
+    });
+    const d1 = r.points.filter((p) => p.dimension === 1);
+    expect(d1.find((p) => p.label === "confirmed")?.quote?.text).toBe("website");
+    expect(d1.some((p) => p.label === "unclear" && p.source === "llm")).toBe(true);
+    expect(r.questions.some((q) => q.dimension === 1)).toBe(true);
+  });
+  it("a rules Unclear point still beats an overlapping LLM Confirmed one", async () => {
+    const r = await analyze("Need it before Diwali", {
+      propose: async () => [{ dimension: 6, label: "confirmed", claim: "Deadline: Diwali 2027", quote: "before Diwali" }],
+    });
+    expect(r.points.filter((p) => p.dimension === 6).map((p) => p.label)).toEqual(["unclear"]);
+  });
   it("caps questions at 7", async () => {
     const r = await analyze("Need something for my business online");
     expect(r.questions.length).toBeLessThanOrEqual(7);

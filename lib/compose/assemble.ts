@@ -8,6 +8,8 @@ const overlaps = (a: Point, b: Point) =>
  * Merges rule-based and LLM points.
  * - Same dimension + overlapping quote + same label: keep one (rules for Unclear, LLM for Confirmed: its claim reads better).
  * - Same dimension + overlapping quote + different labels: Unclear wins. When in doubt, ask.
+ *   Exception: a rules-Confirmed fact (exact words matched by code) is kept next to an LLM Unclear point;
+ *   the dimension stays open, so the question is still asked.
  */
 export function mergePoints(rules: Point[], llm: Point[]): Point[] {
   const all = [...rules, ...llm];
@@ -28,7 +30,11 @@ export function mergePoints(rules: Point[], llm: Point[]): Point[] {
         if (!winner.vagueTerm && loser.vagueTerm) winner.vagueTerm = loser.vagueTerm;
         drop.add(loser.id);
       } else {
-        drop.add(a.label === "confirmed" ? a.id : b.id);
+        const confirmed = a.label === "confirmed" ? a : b;
+        const unclear = confirmed === a ? b : a;
+        // A fact the rules engine matched deterministically stays; the LLM's doubt is kept as its own open question.
+        if (confirmed.source === "rules" && unclear.source === "llm") continue;
+        drop.add(confirmed.id);
       }
     }
   }
