@@ -105,6 +105,19 @@ async function main() {
   mkdirSync(new URL("./results/", import.meta.url), { recursive: true });
   const file = new URL(`./results/${cfg ? "ai" : "rules"}-latest.md`, import.meta.url);
   writeFileSync(file, summary);
+
+  // CI gate: the firewall invariant and the quality targets.
+  const failed = [
+    unsupported > 0 && "unsupported Confirmed points",
+    confirmHit / confirmTotal < 0.9 && "confirm recall < 90%",
+    vagueHit / vagueTotal < 0.95 && "vague recall < 95%",
+    f1 < 0.85 && "missing F1 < 0.85",
+    p95 > 8000 && "p95 > 8 s",
+  ].filter(Boolean);
+  if (failed.length) {
+    console.error(`Eval targets missed: ${failed.join(", ")}`);
+    process.exitCode = 1;
+  }
 }
 
 main();

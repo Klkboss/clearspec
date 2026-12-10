@@ -1,5 +1,7 @@
 # BriefReady
 
+[![CI](https://github.com/Klkboss/briefready/actions/workflows/ci.yml/badge.svg)](https://github.com/Klkboss/briefready/actions/workflows/ci.yml) · **Live:** https://briefready-beryl.vercel.app
+
 **Paste a vague project request. Get an honest, editable brief.**
 
 > If the client didn't write it, BriefReady doesn't confirm it.
@@ -64,7 +66,9 @@ npm install
 cp .env.example .env.local   # optional: add an AI key; without one, rules-only mode is used
 npm run dev                  # http://localhost:3000
 npm test                     # unit tests
-npm run eval                 # evaluation report
+npm run eval                 # evaluation report (rules-only; exits non-zero if a target is missed)
+npm run eval:ai              # same, with the AI step (reads the key from .env.local)
+npm run build && npm run e2e # Playwright end-to-end tests (desktop + mobile, rules-only)
 ```
 
 ## Deploy (Vercel)
