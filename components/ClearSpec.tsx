@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { AnalysisResult, DimensionId, Label, Point } from "@/lib/types";
 import { DIM, DIMENSIONS } from "@/lib/dimensions";
 import { analyze, MAX_INPUT } from "@/lib/analyze";
-import { addMissing, rankQuestions, readiness } from "@/lib/compose/assemble";
+import { addMissing, isConflict, rankQuestions, readiness } from "@/lib/compose/assemble";
 import {
   TBC,
   briefMarkdown,
@@ -23,6 +23,8 @@ type Tab = "brief" | "checklist" | "questions";
 
 // The server gives the AI 8 s; this only catches a server or network that hangs.
 const SERVER_TIMEOUT_MS = 20_000;
+const REPO_URL = "https://github.com/Klkboss/clearspec";
+const COVERAGE_ORDER: Label[] = ["confirmed", "unclear", "missing"];
 
 const LABEL_TEXT: Record<Label, string> = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
 
@@ -32,8 +34,8 @@ const MARK_TITLE = {
   conflict: "Conflict: two wishes clash. Click to see the question",
 };
 
-function Tag({ label }: { label: Label | "tbc" }) {
-  const text = label === "tbc" ? TBC : LABEL_TEXT[label];
+function Tag({ label }: { label: Label | "tbc" | "conflict" }) {
+  const text = label === "tbc" ? TBC : label === "conflict" ? "Conflict" : LABEL_TEXT[label];
   return <span className={`tag tag-${label}`}>{text}</span>;
 }
 
@@ -80,6 +82,15 @@ export default function ClearSpec() {
   const fields = useMemo(() => composeBrief(points, overrides), [points, overrides]);
   const checklist = useMemo(() => composeChecklist(points), [points]);
   const segments = useMemo(() => (result ? segmentText(result.original, points) : []), [result, points]);
+  // One meter cell per spec dimension, strongest state first (as in the design).
+  const coverage = useMemo(
+    () =>
+      DIMENSIONS.map((d): Label => {
+        const ps = points.filter((p) => p.dimension === d.id);
+        return ps.some((p) => p.label === "confirmed") ? "confirmed" : ps.some((p) => p.label === "unclear") ? "unclear" : "missing";
+      }).sort((a, b) => COVERAGE_ORDER.indexOf(a) - COVERAGE_ORDER.indexOf(b)),
+    [points],
+  );
 
   useEffect(() => {
     if (!messageEdited) setMessage(questionsMessage(questions));
@@ -151,6 +162,7 @@ export default function ClearSpec() {
     setReply("");
     setTab("brief");
     setLoading(false);
+    window.scrollTo({ top: 0 });
   }
 
   function selectPoint(id: string) {
@@ -236,6 +248,12 @@ export default function ClearSpec() {
     if ((e.target as HTMLElement).closest("input, select, textarea")) return;
     const order = REVIEW_ORDER.flatMap(byLabel);
     if (e.key === "Escape") return setActive(null);
+    // c / u relabel the selected point, like the Confirmed/Unclear menu on the note.
+    const current = points.find((p) => p.id === active);
+    if ((e.key === "c" || e.key === "u") && current && current.label !== "missing") {
+      e.preventDefault();
+      return relabel(current.id, e.key === "c" ? "confirmed" : "unclear");
+    }
     const step = e.key === "ArrowDown" || e.key === "j" ? 1 : e.key === "ArrowUp" || e.key === "k" ? -1 : 0;
     if (!step || !order.length) return;
     e.preventDefault();
@@ -245,87 +263,178 @@ export default function ClearSpec() {
     document.querySelector<HTMLElement>(`#pt-${CSS.escape(next.id)} .point-main`)?.focus({ preventScroll: true });
   }
 
+  const counts = { confirmed: byLabel("confirmed").length, unclear: byLabel("unclear").length, missing: byLabel("missing").length };
+  const title = fields.find((f) => f.dimension === 1)?.values[0] ?? "Client request";
+  const footer = (
+    <footer className="foot">
+      ClearSpec · Team 2611uday.chahal · The AI only proposes points; code checks every quote against your request, and the spec
+      is written from confirmed points only. Your request is not stored.
+    </footer>
+  );
+
   return (
-    <div className="app">
-      <header className="top">
-        <div>
+    <div className={`app ${result ? "app-review" : "app-start"}`}>
+      <header className="topbar">
+        <div className="logo">
+          <span className="logo-mark" aria-hidden="true">
+            C
+          </span>
           <h1>
-            Brief<span>Ready</span>
+            Clear<span>Spec</span>
           </h1>
-          <p className="tagline">If the client didn&apos;t write it, ClearSpec doesn&apos;t confirm it.</p>
         </div>
-        {result && (
-          <div className="meter" aria-label={`Readiness ${ready} of 12 dimensions confirmed`}>
-            <div className="meter-num">
-              {ready}
-              <small>/12</small>
+        {result ? (
+          <>
+            <div className="meter" aria-label={`Readiness ${ready} of 12 dimensions confirmed`}>
+              <div className="meter-num">
+                {ready}
+                <small>/12</small>
+              </div>
+              <div>
+                <div className="meter-cells" aria-hidden="true">
+                  {coverage.map((s, i) => (
+                    <span key={i} className={`cell cell-${s}`} />
+                  ))}
+                </div>
+                <div className="meter-label">
+                  spec dimensions confirmed
+                  {changeLog.length > 0 && ` · +${changeLog.length} from the client's reply`}
+                </div>
+              </div>
             </div>
-            <div className="meter-bar">
-              <div style={{ width: `${(ready / 12) * 100}%` }} />
-            </div>
-            <div className="meter-label">brief dimensions confirmed</div>
-          </div>
+            <button type="button" onClick={() => setResult(null)}>
+              New request
+            </button>
+          </>
+        ) : (
+          <nav className="toplinks">
+            <a href="#how">How it works</a>
+            <a href={`${REPO_URL}#evaluation`}>Evaluation</a>
+            <a href={REPO_URL}>GitHub</a>
+          </nav>
         )}
       </header>
 
-      <section className="input card" aria-label="Paste request">
-        <label htmlFor="req" className="input-label">
-          Paste one project request (from email, WhatsApp, Upwork…)
-        </label>
-        <textarea
-          id="req"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder="e.g. Build a modern website quickly"
-          rows={4}
-        />
-        <div className="input-row">
-          <div className="samples">
-            <span className="muted">Try a sample:</span>
-            {SAMPLES.map((s) => (
-              <button
-                key={s.label}
-                className="chip"
-                disabled={loading}
-                onClick={() => {
-                  setInput(s.text);
-                  run(s.text);
-                }}
-                type="button"
-              >
-                {s.label}
-              </button>
+      {!result && (
+        <main className="start">
+          <div className="hero">
+            <div className="pitch">
+              <p className="eyebrow">For freelancers &amp; small studios</p>
+              <h2 className="headline">
+                Vague request in.
+                <br />
+                <em>Honest spec</em> out.
+              </h2>
+              <p className="lede">
+                Paste what the client sent. ClearSpec marks what they actually said, what they left fuzzy and what they never
+                mentioned. Then it drafts the spec and the questions to send back. It never fills a gap with a guess.
+              </p>
+              <ul className="key">
+                <li>
+                  <span className="key-word">
+                    <span className="hl hl-confirmed">menu page</span>
+                  </span>
+                  <Tag label="confirmed" />
+                  stated by the client, quoted word for word
+                </li>
+                <li>
+                  <span className="key-word">
+                    <span className="hl hl-unclear">premium</span>
+                  </span>
+                  <Tag label="unclear" />
+                  said, but too vague to build or price
+                </li>
+                <li>
+                  <span className="key-word">
+                    <span className="caret-inline">‸</span> deadline
+                  </span>
+                  <Tag label="missing" />
+                  never mentioned, so it becomes a question
+                </li>
+              </ul>
+            </div>
+
+            <section className="paste" aria-label="Paste request">
+              <div className="paste-head">
+                <label htmlFor="req" className="eyebrow">
+                  The client&apos;s request
+                </label>
+                <span className={`count ${input.length > MAX_INPUT ? "over" : ""}`}>
+                  {input.length} / {MAX_INPUT}
+                </span>
+              </div>
+              <textarea
+                id="req"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder={"Paste an email, WhatsApp message or Upwork brief…\ne.g. “Build a modern website quickly”"}
+                rows={6}
+              />
+              <div className="samples">
+                <span className="muted small">Try a sample:</span>
+                {SAMPLES.map((s) => (
+                  <button
+                    key={s.label}
+                    className="chip"
+                    disabled={loading}
+                    onClick={() => {
+                      setInput(s.text);
+                      run(s.text);
+                    }}
+                    type="button"
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+              <div className="paste-foot">
+                <label className="switch">
+                  <input type="checkbox" role="switch" checked={mask} onChange={(e) => setMask(e.target.checked)} />
+                  Mask emails &amp; phone numbers
+                </label>
+                <button className="primary" onClick={() => run()} disabled={loading} type="button">
+                  {loading ? "Marking up…" : "Mark up request →"}
+                </button>
+              </div>
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
+            </section>
+          </div>
+
+          <section className="steps" id="how" aria-label="How it works">
+            {[
+              ["01 · Paste", "One request", "English, Hinglish or a mix. Contact details are masked before analysis."],
+              ["02 · Mark up", "Every claim is quoted", "Code checks each quote against the text. Nothing unquoted can be Confirmed."],
+              ["03 · Correct", "You stay the editor", "Relabel, edit, or add what the client told you on a call."],
+              ["04 · Send", "Spec + questions", "Copy the spec and 5–7 ranked questions, ready to send."],
+            ].map(([n, h, p]) => (
+              <div key={n}>
+                <p className="step-n">{n}</p>
+                <h3>{h}</h3>
+                <p>{p}</p>
+              </div>
             ))}
-          </div>
-          <div className="actions">
-            <label className="check">
-              <input type="checkbox" checked={mask} onChange={(e) => setMask(e.target.checked)} /> Mask emails &amp; phone numbers
-            </label>
-            <span className={`small ${input.length > MAX_INPUT ? "over" : "muted"}`}>
-              {input.length}/{MAX_INPUT}
-            </span>
-            <button className="primary" onClick={() => run()} disabled={loading} type="button">
-              {loading ? "Analysing…" : "Analyse request"}
-            </button>
-          </div>
-        </div>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-      </section>
+          </section>
+        </main>
+      )}
 
       {result && (
         <>
           <div className="status" role="status">
-            <span className={`mode mode-${result.mode}`}>{result.mode === "full" ? "AI + rules, verified" : "Rules-only mode"}</span>
-            {result.fallbackReason && <span className="muted small">{result.fallbackReason}</span>}
-            {maskedCount > 0 && <span className="muted small">{maskedCount} contact detail(s) masked before analysis.</span>}
-            <span className="muted small">Draft: review before sending to your client.</span>
-            <button className="link small" onClick={() => setShowDebug((v) => !v)} type="button">
-              {showDebug ? "Hide" : "Show"} verifier log ({result.discarded.length} discarded)
-            </button>
+            <div className="status-main">
+              <span className={`mode mode-${result.mode}`}>{result.mode === "full" ? "AI + rules, verified" : "Rules-only mode"}</span>
+              {result.fallbackReason && <span className="muted small">{result.fallbackReason}</span>}
+              <span className="muted small">Draft: review before sending to your client.</span>
+              <button className="link small" onClick={() => setShowDebug((v) => !v)} type="button">
+                {showDebug ? "Hide" : "Show"} verifier log ({result.discarded.length} discarded)
+              </button>
+            </div>
+            <p className="kbd-hint">
+              <kbd>J</kbd> / <kbd>K</kbd> to move · <kbd>C</kbd> confirm · <kbd>U</kbd> unclear · <kbd>Esc</kbd> clears
+            </p>
           </div>
 
           {showDebug && (
@@ -345,82 +454,86 @@ export default function ClearSpec() {
             </div>
           )}
 
-          <main className="panes">
-            {/* ---------- Pane 1: original ---------- */}
-            <section className="card pane" aria-label="Original request">
-              <h2>① Original request</h2>
-              <div className="original" ref={originalRef}>
-                {segments.map((s, i) =>
-                  s.label ? (
-                    <mark
-                      key={i}
-                      className={`hl hl-${s.label} ${s.pointIds.includes(active ?? "") ? "hl-active" : ""} ${isHovered(s.pointIds) ? "hl-hover" : ""}`}
-                      data-pids={s.pointIds.join(" ")}
-                      onMouseEnter={() => setHover(s.pointIds)}
-                      onMouseLeave={() => setHover([])}
-                      onFocus={() => setHover(s.pointIds)}
-                      onBlur={() => setHover([])}
-                      onClick={() => selectPoint(s.pointIds[0])}
-                      title={MARK_TITLE[s.label]}
-                      tabIndex={0}
-                      onKeyDown={(e) => e.key === "Enter" && selectPoint(s.pointIds[0])}
-                    >
-                      {s.text}
-                      <span className="sr-only"> ({s.label})</span>
-                    </mark>
-                  ) : (
-                    <span key={i}>{s.text}</span>
-                  ),
-                )}
-              </div>
-              {byLabel("missing").length > 0 && (
-                <div className="missing-block">
-                  <p className="missing-head">
-                    <span aria-hidden="true">‸</span> Not mentioned anywhere
-                  </p>
-                  <div className="carets">
-                    {byLabel("missing").map((p) => (
-                      <button
-                        key={p.id}
-                        type="button"
-                        className={`caret ${active === p.id ? "caret-active" : ""}`}
-                        onClick={() => {
-                          selectPoint(p.id);
-                          document.querySelector<HTMLInputElement>(`#pt-${CSS.escape(p.id)} .answer input`)?.focus({ preventScroll: true });
-                        }}
-                        onMouseEnter={() => setHover([p.id])}
-                        onMouseLeave={() => setHover([])}
-                      >
-                        <span aria-hidden="true">‸</span>
-                        <span className="sr-only">Missing: </span> {DIM[p.dimension].briefField}
-                      </button>
-                    ))}
-                  </div>
+          <main className="workspace">
+            <div className="desk">
+              <div className="desk-head">
+                <div>
+                  <p className="eyebrow">The request, marked up</p>
+                  <h2 className="desk-title">{title}</h2>
                 </div>
-              )}
-              <p className="legend small">
-                <span className="hl hl-confirmed">confirmed</span> <span className="hl hl-unclear">unclear</span>{" "}
-                <span className="hl hl-conflict">conflict</span> <span className="caret-inline">‸ missing</span> · click a mark to
-                jump to its point, or hover to see it
-              </p>
-            </section>
+                <p className="counts">
+                  <span className="tag tag-confirmed">{counts.confirmed} confirmed</span>{" "}
+                  <span className="tag tag-unclear">{counts.unclear} unclear</span>{" "}
+                  <span className="tag tag-missing">{counts.missing} missing</span>
+                </p>
+              </div>
 
-            {/* ---------- Pane 2: review ---------- */}
-            <section className="card pane" aria-label="Review" onKeyDown={onReviewKey}>
-              <h2>② Review</h2>
-              <p className="muted small">
-                {byLabel("confirmed").length} confirmed · {byLabel("unclear").length} unclear · {byLabel("missing").length} missing
-              </p>
-              <p className="muted small kbd-hint">
-                Keyboard: <kbd>↑</kbd> <kbd>↓</kbd> (or <kbd>j</kbd> <kbd>k</kbd>) move between points · <kbd>Esc</kbd> clears
-              </p>
-              {REVIEW_ORDER.map((l) => (
-                <div key={l} className="group">
-                  <h3>
-                    <Tag label={l} />
-                  </h3>
-                  {byLabel(l).length === 0 && <p className="muted small">None.</p>}
-                  {byLabel(l).map((p) => (
+              <div className="desk-body">
+                <section className="doc" aria-label="Original request">
+                  <div className="doc-meta">
+                    <span>Pasted request · {result.original.length} characters</span>
+                    <span>
+                      {maskedCount} contact detail{maskedCount === 1 ? "" : "s"} masked
+                    </span>
+                  </div>
+                  <div className="original" ref={originalRef}>
+                    {segments.map((s, i) =>
+                      s.label ? (
+                        <mark
+                          key={i}
+                          className={`hl hl-${s.label} ${s.pointIds.includes(active ?? "") ? "hl-active" : ""} ${isHovered(s.pointIds) ? "hl-hover" : ""}`}
+                          data-pids={s.pointIds.join(" ")}
+                          onMouseEnter={() => setHover(s.pointIds)}
+                          onMouseLeave={() => setHover([])}
+                          onFocus={() => setHover(s.pointIds)}
+                          onBlur={() => setHover([])}
+                          onClick={() => selectPoint(s.pointIds[0])}
+                          title={MARK_TITLE[s.label]}
+                          tabIndex={0}
+                          onKeyDown={(e) => e.key === "Enter" && selectPoint(s.pointIds[0])}
+                        >
+                          {s.text}
+                          <span className="sr-only"> ({s.label})</span>
+                        </mark>
+                      ) : (
+                        <span key={i}>{s.text}</span>
+                      ),
+                    )}
+                  </div>
+                  {counts.missing > 0 && (
+                    <div className="missing-block">
+                      <p className="missing-head">
+                        <span aria-hidden="true">‸</span> Not mentioned anywhere
+                      </p>
+                      <div className="carets">
+                        {byLabel("missing").map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            className={`caret ${active === p.id ? "caret-active" : ""}`}
+                            onClick={() => {
+                              selectPoint(p.id);
+                              document.querySelector<HTMLInputElement>(`#pt-${CSS.escape(p.id)} .answer input`)?.focus({ preventScroll: true });
+                            }}
+                            onMouseEnter={() => setHover([p.id])}
+                            onMouseLeave={() => setHover([])}
+                          >
+                            <span aria-hidden="true">‸</span>
+                            <span className="sr-only">Missing: </span> {DIM[p.dimension].briefField}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  <p className="legend">
+                    <span className="hl hl-confirmed">confirmed</span> <span className="hl hl-unclear">unclear</span>{" "}
+                    <span className="hl hl-conflict">conflict</span> <span className="caret-inline">‸ missing</span> · click a mark to
+                    jump to its note, or hover to see it
+                  </p>
+                </section>
+
+                <section className="notes" aria-label="Review" onKeyDown={onReviewKey}>
+                  {REVIEW_ORDER.flatMap(byLabel).map((p) => (
                     <PointRow
                       key={p.id}
                       p={p}
@@ -434,77 +547,191 @@ export default function ClearSpec() {
                       onAnswer={(a) => answerMissing(p.dimension, a)}
                     />
                   ))}
-                </div>
-              ))}
-            </section>
+                </section>
+              </div>
 
-            {/* ---------- Pane 3: outputs ---------- */}
-            <section className="card pane" aria-label="Brief, checklist and questions">
+              <section className="resolve" aria-label="Client reply">
+                <p className="eyebrow">Resolve</p>
+                <h2>The client replied?</h2>
+                <p className="muted small">
+                  Paste their answer. It goes through the same checks: only points their reply clearly confirms move to Confirmed,
+                  and the spec and questions update.
+                </p>
+                <textarea
+                  id="reply"
+                  aria-label="Client reply"
+                  value={reply}
+                  onChange={(e) => setReply(e.target.value)}
+                  placeholder="e.g. The deadline is 1 November 2027 and the budget is ₹40,000."
+                  rows={3}
+                />
+                <div className="btns">
+                  <button className="accent" type="button" onClick={resolveReply} disabled={resolving}>
+                    {resolving ? "Checking reply…" : "Apply reply"}
+                  </button>
+                </div>
+                {error && (
+                  <p className="error" role="alert">
+                    {error}
+                  </p>
+                )}
+                {changeLog.length > 0 && (
+                  <div className="changelog">
+                    <p className="eyebrow">Change log</p>
+                    <ul>
+                      {changeLog.map((c, i) => (
+                        <li key={i}>
+                          <Tag label="confirmed" />
+                          <span>
+                            <button type="button" className="link" onClick={() => selectPoint(c.pointId)}>
+                              {DIM[c.dimension].name}
+                            </button>
+                            : {c.kind === "upgraded" ? <>{c.before} → <b>{c.after}</b></> : <>added <b>{c.after}</b></>}{" "}
+                            <span className="muted">(client: “{c.replyQuote}”)</span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+              {footer}
+            </div>
+
+            <aside className="spec" aria-label="Brief, checklist and questions">
               <div className="tabs" role="tablist">
                 {(["brief", "checklist", "questions"] as Tab[]).map((t) => (
                   <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)} type="button">
-                    {t === "brief" ? "③ Brief" : t === "checklist" ? "Checklist" : `Questions (${questions.length})`}
+                    {t === "brief" ? "Spec" : t === "checklist" ? "Checklist" : "Questions"}
+                    {t === "questions" && <span className="tag tag-missing">{questions.length}</span>}
                   </button>
                 ))}
               </div>
 
-              {tab === "brief" && (
-                <div>
-                  <p className="muted small">Built only from confirmed points. Click a field to edit it.</p>
-                  <div className="brief">
-                    {fields.map((f) => (
-                      <div key={f.dimension} className="field">
-                        <div className="field-head">
-                          <span className="field-name">{f.field}</span>
-                          {f.override ? (
-                            <span className="tag tag-user">Edited by you</span>
-                          ) : f.byYou ? (
-                            <span className="tag tag-user">Confirmed by you</span>
-                          ) : f.fromReply ? (
-                            <span className="tag tag-reply">From client reply</span>
-                          ) : f.values.length ? (
-                            <span className="tag tag-confirmed">From request</span>
-                          ) : (
-                            <Tag label="tbc" />
-                          )}
-                        </div>
-                        {!f.override && f.sourceIds.length > 0 && (
-                          <div className="prov small muted">
-                            from{" "}
-                            {points
-                              .filter((p) => f.sourceIds.includes(p.id))
-                              .map((p) => (
-                                <button
-                                  key={p.id}
-                                  type="button"
-                                  className={`link prov-link ${hover.includes(p.id) ? "prov-hover" : ""}`}
-                                  title={`Show the point: ${p.claim}`}
-                                  onClick={() => selectPoint(p.id)}
-                                  onMouseEnter={() => setHover([p.id])}
-                                  onMouseLeave={() => setHover([])}
-                                >
-                                  {p.replyQuote ? `client reply “${p.replyQuote.text}”` : p.quote ? `“${p.quote.text}”` : "your answer"}
-                                </button>
-                              ))}
+              <div className="spec-body">
+                {tab === "brief" && (
+                  <>
+                    <h2 className="spec-title">Project spec · draft</h2>
+                    <p className="muted small">Written by code from confirmed points only. Click any field to edit.</p>
+                    <div className="brief">
+                      {fields.map((f) => (
+                        <div key={f.dimension} className="field">
+                          <div className="field-head">
+                            <span className="field-name">{f.field}</span>
+                            {f.override ? (
+                              <span className="tag tag-user">Edited by you</span>
+                            ) : f.byYou ? (
+                              <span className="tag tag-user">Confirmed by you</span>
+                            ) : f.fromReply ? (
+                              <span className="tag tag-reply">From client reply</span>
+                            ) : f.values.length ? (
+                              <span className="tag tag-confirmed">From request</span>
+                            ) : (
+                              <Tag label="tbc" />
+                            )}
                           </div>
-                        )}
-                        <textarea
-                          className={`field-input ${!f.override && !f.values.length ? "is-tbc" : ""}`}
-                          value={fieldText(f)}
-                          rows={1}
-                          onFocus={(e) => {
-                            if (!f.override && !f.values.length) e.currentTarget.select();
-                          }}
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            setOverrides((o) => ({ ...o, [f.dimension]: v === TBC ? "" : v }));
-                          }}
-                          aria-label={f.field}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                  <div className="btns">
+                          <div className="field-val">
+                            <textarea
+                              className={`field-input ${!f.override && !f.values.length ? "is-tbc" : ""}`}
+                              value={fieldText(f)}
+                              rows={1}
+                              onFocus={(e) => {
+                                if (!f.override && !f.values.length) e.currentTarget.select();
+                              }}
+                              onChange={(e) => {
+                                const v = e.target.value;
+                                setOverrides((o) => ({ ...o, [f.dimension]: v === TBC ? "" : v }));
+                              }}
+                              aria-label={f.field}
+                            />
+                            {!f.override && f.sourceIds.length > 0 && (
+                              <div className="prov">
+                                from{" "}
+                                {points
+                                  .filter((p) => f.sourceIds.includes(p.id))
+                                  .map((p) => (
+                                    <button
+                                      key={p.id}
+                                      type="button"
+                                      className={`link prov-link ${hover.includes(p.id) ? "prov-hover" : ""}`}
+                                      title={`Show the point: ${p.claim}`}
+                                      onClick={() => selectPoint(p.id)}
+                                      onMouseEnter={() => setHover([p.id])}
+                                      onMouseLeave={() => setHover([])}
+                                    >
+                                      {p.replyQuote ? `client reply “${p.replyQuote.text}”` : p.quote ? `“${p.quote.text}”` : "your answer"}
+                                    </button>
+                                  ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
+
+                {tab === "checklist" && (
+                  <>
+                    <h2 className="spec-title">Checklist</h2>
+                    <p className="muted small">Deliverables the client actually stated.</p>
+                    {checklist.length === 0 ? (
+                      <p className="tbc-box">No deliverables are confirmed yet. Send the questions first.</p>
+                    ) : (
+                      <ul className="checklist">
+                        {checklist.map((c) => (
+                          <li key={c.id}>
+                            <label>
+                              <input type="checkbox" /> {c.text}
+                            </label>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </>
+                )}
+
+                {tab === "questions" && (
+                  <>
+                    <h2 className="spec-title">Questions for the client</h2>
+                    <p className="muted small">Ranked by what blocks the quote. P1 blocks scope or the estimate · P2 affects cost · P3 is preference.</p>
+                    <ol className="qlist">
+                      {questions.map((q, i) => {
+                        const lead = points.find((p) => q.pointIds.includes(p.id));
+                        return (
+                          <li key={q.id}>
+                            <span className="q-num">{String(i + 1).padStart(2, "0")}</span>
+                            <span className={`prio p${q.priority}`}>P{q.priority}</span>
+                            <div>
+                              <p className="q-text">{q.text}</p>
+                              <p className="q-meta">
+                                {lead && isConflict(lead) ? "Conflict" : lead ? LABEL_TEXT[lead.label] : "Open"} · {DIM[q.dimension].briefField}
+                              </p>
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ol>
+                    <label className="eyebrow" htmlFor="msg">
+                      Message to send (editable)
+                    </label>
+                    <textarea
+                      id="msg"
+                      className="msg"
+                      rows={9}
+                      value={message}
+                      onChange={(e) => {
+                        setMessage(e.target.value);
+                        setMessageEdited(true);
+                      }}
+                    />
+                  </>
+                )}
+              </div>
+
+              <div className="spec-actions">
+                {tab === "brief" && (
+                  <>
                     <button className="primary" type="button" onClick={() => doCopy(briefMarkdown(fields, checklist, questions, result.original), "Brief (Markdown)")}>
                       Copy brief (Markdown)
                     </button>
@@ -519,58 +746,15 @@ export default function ClearSpec() {
                         Reset edits
                       </button>
                     )}
-                  </div>
-                </div>
-              )}
-
-              {tab === "checklist" && (
-                <div>
-                  <p className="muted small">Deliverables the client actually stated.</p>
-                  {checklist.length === 0 ? (
-                    <p className="tbc-box">No deliverables are confirmed yet. Send the questions first.</p>
-                  ) : (
-                    <ul className="checklist">
-                      {checklist.map((c) => (
-                        <li key={c.id}>
-                          <label>
-                            <input type="checkbox" /> {c.text}
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  <div className="btns">
-                    <button type="button" onClick={() => doCopy(checklist.map((c) => `- [ ] ${c.text}`).join("\n") || "- [ ] To be confirmed", "Checklist")}>
-                      Copy checklist
-                    </button>
-                  </div>
-                </div>
-              )}
-
-              {tab === "questions" && (
-                <div>
-                  <p className="muted small">Ranked: P1 blocks scope or the estimate · P2 affects cost or effort · P3 is preference.</p>
-                  <ol className="qlist">
-                    {questions.map((q) => (
-                      <li key={q.id}>
-                        <span className={`prio p${q.priority}`}>P{q.priority}</span> {q.text}
-                      </li>
-                    ))}
-                  </ol>
-                  <label className="input-label" htmlFor="msg">
-                    Message to send (editable)
-                  </label>
-                  <textarea
-                    id="msg"
-                    className="msg"
-                    rows={9}
-                    value={message}
-                    onChange={(e) => {
-                      setMessage(e.target.value);
-                      setMessageEdited(true);
-                    }}
-                  />
-                  <div className="btns">
+                  </>
+                )}
+                {tab === "checklist" && (
+                  <button type="button" onClick={() => doCopy(checklist.map((c) => `- [ ] ${c.text}`).join("\n") || "- [ ] To be confirmed", "Checklist")}>
+                    Copy checklist
+                  </button>
+                )}
+                {tab === "questions" && (
+                  <>
                     <button className="primary" type="button" onClick={() => doCopy(message, "Questions")}>
                       Copy questions
                     </button>
@@ -579,76 +763,15 @@ export default function ClearSpec() {
                         Regenerate
                       </button>
                     )}
-                  </div>
-                </div>
-              )}
-            </section>
-          </main>
-
-          <section className="card resolve" aria-label="Client reply">
-            <h2>④ Client replied?</h2>
-            <p className="muted small">
-              Paste their answer. It is checked the same way: only points their reply clearly confirms move to Confirmed, and the brief
-              and questions update.
-            </p>
-            <textarea
-              id="reply"
-              aria-label="Client reply"
-              value={reply}
-              onChange={(e) => setReply(e.target.value)}
-              placeholder="e.g. The deadline is 1 November 2027 and the budget is ₹40,000."
-              rows={3}
-            />
-            <div className="btns">
-              <button className="primary" type="button" onClick={resolveReply} disabled={resolving}>
-                {resolving ? "Checking reply…" : "Update from reply"}
-              </button>
-            </div>
-            {changeLog.length > 0 && (
-              <div className="changelog">
-                <b>Change log</b>
-                <ul>
-                  {changeLog.map((c, i) => (
-                    <li key={i}>
-                      <button type="button" className="link" onClick={() => selectPoint(c.pointId)}>
-                        {DIM[c.dimension].name}
-                      </button>
-                      : {c.kind === "upgraded" ? <>{c.before} → <b>{c.after}</b></> : <>added <b>{c.after}</b></>}{" "}
-                      <span className="muted">(client: “{c.replyQuote}”)</span>
-                    </li>
-                  ))}
-                </ul>
+                  </>
+                )}
               </div>
-            )}
-          </section>
+            </aside>
+          </main>
         </>
       )}
 
-      {!result && (
-        <section className="how">
-          <div className="card">
-            <b>1 · Paste</b>
-            <p>One request, in English or Hinglish.</p>
-          </div>
-          <div className="card">
-            <b>2 · Review</b>
-            <p>Every point is Confirmed, Unclear or Missing, with the client&apos;s exact words highlighted.</p>
-          </div>
-          <div className="card">
-            <b>3 · Fix</b>
-            <p>Relabel, edit, or answer missing items from your call with the client.</p>
-          </div>
-          <div className="card">
-            <b>4 · Send</b>
-            <p>Copy the brief and a short, prioritised list of questions.</p>
-          </div>
-        </section>
-      )}
-
-      <footer className="foot small muted">
-        ClearSpec · Team 2611uday.chahal · The AI only proposes points; code checks every quote against your request,
-        and the brief is written from confirmed points only. Your request is not stored.
-      </footer>
+      {!result && footer}
 
       {toast && (
         <div className="toast" role="status">
@@ -684,11 +807,12 @@ function PointRow({
   const [draft, setDraft] = useState(p.claim);
   const [answer, setAnswer] = useState("");
   const dim = DIMENSIONS.find((d) => d.id === p.dimension)!;
+  const conflict = p.label === "unclear" && isConflict(p);
 
   return (
     <div
       id={`pt-${p.id}`}
-      className={`point point-${p.label} ${active ? "point-active" : ""} ${hovered ? "point-hover" : ""}`}
+      className={`point point-${conflict ? "conflict" : p.label} ${active ? "point-active" : ""} ${hovered ? "point-hover" : ""}`}
       onMouseEnter={() => onHover(true)}
       onMouseLeave={() => onHover(false)}
     >
@@ -701,7 +825,10 @@ function PointRow({
         onFocus={() => onHover(true)}
         onBlur={() => onHover(false)}
       >
-        <div className="point-dim small muted">{dim.name}</div>
+        <div className="point-head">
+          <Tag label={conflict ? "conflict" : p.label} />
+          <span className="point-dim">{dim.briefField}</span>
+        </div>
         {editing ? (
           <input
             className="point-edit"
@@ -726,12 +853,14 @@ function PointRow({
         )}
         {p.quote && <div className="point-quote">“{p.quote.text}”</div>}
         {p.replyQuote && <div className="point-quote">Client replied: “{p.replyQuote.text}”</div>}
-        {p.why && <div className="point-why small">{p.why}</div>}
+        {p.why && <div className="point-why">{p.why}</div>}
         <div className="badges">
           {p.fromReply && <span className="tag tag-reply">From client reply</span>}
           {p.userConfirmed && <span className="tag tag-user">Confirmed by you</span>}
           {p.edited && !p.userConfirmed && <span className="tag tag-user">Edited</span>}
-          <span className="src small muted">{p.source === "llm" ? "AI, verified" : p.source === "rules" ? "rules" : p.source === "reply" ? "client reply" : "you"}</span>
+          <span className="src">
+            {p.source === "llm" ? "AI proposed · quote verified" : p.source === "rules" ? "rules" : p.source === "reply" ? "client reply" : "you"}
+          </span>
         </div>
       </div>
       {p.label === "missing" ? (
@@ -750,19 +879,24 @@ function PointRow({
         </form>
       ) : (
         <div className="point-tools">
-          <select
-            value={p.label}
-            aria-label="Change label"
-            onChange={(e) => onRelabel(e.target.value as "confirmed" | "unclear")}
-          >
+          <select value={p.label} aria-label="Change label" onChange={(e) => onRelabel(e.target.value as "confirmed" | "unclear")}>
             <option value="confirmed">Confirmed</option>
             <option value="unclear">Unclear</option>
           </select>
-          <button className="icon" title="Edit" aria-label="Edit point" type="button" onClick={() => { setDraft(p.claim); setEditing(true); }}>
-            ✎
+          <button
+            className="small-btn"
+            title="Edit"
+            aria-label="Edit point"
+            type="button"
+            onClick={() => {
+              setDraft(p.claim);
+              setEditing(true);
+            }}
+          >
+            Edit
           </button>
-          <button className="icon" title="Delete" aria-label="Delete point" type="button" onClick={onRemove}>
-            ✕
+          <button className="small-btn" title="Delete" aria-label="Delete point" type="button" onClick={onRemove}>
+            Dismiss
           </button>
         </div>
       )}

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 
-const analyse = (page: Page) => page.getByRole("button", { name: "Analyse request" }).click();
+const analyse = (page: Page) => page.getByRole("button", { name: "Mark up request →" }).click();
 const status = (page: Page) => page.locator(".status");
 
 test("core workflow: sample → review → fix → brief → questions → copy and download", async ({ page }) => {
@@ -9,7 +9,7 @@ test("core workflow: sample → review → fix → brief → questions → copy 
   await page.getByRole("button", { name: "Bakery (mixed)" }).click(); // one click analyses
 
   await expect(status(page)).toContainText("Rules-only mode");
-  await expect(page.getByText(/^4 confirmed · \d+ unclear · \d+ missing$/)).toBeVisible();
+  await expect(page.locator(".counts")).toHaveText(/^4 confirmed \d+ unclear \d+ missing$/);
   await expect(page.locator(".meter-num")).toContainText("4");
 
   // Every Confirmed/Unclear point carries a quote that is highlighted in the original.
@@ -151,6 +151,10 @@ test.describe("I-1 source-linked review", () => {
     await expect(page.locator(".point").nth(1).locator(".point-main")).toBeFocused();
     await page.keyboard.press("k");
     await expect(page.locator(".point").nth(0)).toHaveClass(/point-active/);
+    // c confirms the selected note (the client settled it on a call).
+    await page.keyboard.press("c");
+    await expect(page.locator(".point-active")).toHaveClass(/point-confirmed/);
+    await expect(page.locator(".point-active .tag-user")).toHaveText("Confirmed by you");
     await page.keyboard.press("Escape");
     await expect(page.locator(".point-active")).toHaveCount(0);
   });
@@ -166,12 +170,12 @@ test("I-3 Resolve mode: the client's reply upgrades open points and the brief an
   // A vague reply changes nothing.
   const box = page.getByRole("textbox", { name: "Client reply" });
   await box.fill("Sometime next month is fine, budget is flexible.");
-  await page.getByRole("button", { name: "Update from reply" }).click();
+  await page.getByRole("button", { name: "Apply reply" }).click();
   await expect(page.locator(".toast")).toHaveText("Nothing in the reply confirms an open point yet");
   await expect(page.locator(".tag-reply")).toHaveCount(0);
 
   await box.fill("The deadline is 1 November 2027 and the budget is ₹40,000.");
-  await page.getByRole("button", { name: "Update from reply" }).click();
+  await page.getByRole("button", { name: "Apply reply" }).click();
   await expect(page.locator(".toast")).toHaveText("2 points updated from the reply");
   await expect(page.locator(".point .tag-reply")).toHaveCount(2);
   await expect(page.locator(".field .tag-reply")).toHaveCount(2); // brief says where each fact came from
