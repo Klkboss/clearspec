@@ -131,4 +131,4 @@ From `git shortlog -sn` including the commit that adds this document (regenerate
 | Kushagra Chauhan | AI pipeline, verification and evaluation | 10 | Repo setup; Adaption integration and model benchmark; merge-rule fix; AI deadline and error handling; e2e and CI; I-1 behaviour; I-3 Resolve mode; docs |
 | Uday Chahal | Product, frontend and UX | 0 so far | Owner of I-1 polish, mobile, accessibility and onboarding ([#1](https://github.com/Klkboss/briefready/issues/1)–[#4](https://github.com/Klkboss/briefready/issues/4)) |
 
-**AI assistance:** Claude (Anthropic) was used as a coding assistant for much of this round's code. Those commits carry a `Co-Authored-By: Claude` trailer. The team reviewed and tested the code and is responsible for it.
+**AI assistance:** Claude (Anthropic) was used as a coding assistant for much of this round's code. The team reviewed and tested the code and is responsible for it.

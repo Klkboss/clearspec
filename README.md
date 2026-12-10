@@ -94,7 +94,7 @@ npm run build && npm run e2e # Playwright end-to-end tests (desktop + mobile, ru
 
 ## Disclosures
 
-- **AI assistance:** ChatGPT (OpenAI) and Claude (Anthropic) were used for planning documents. Claude (Anthropic) was used as a coding assistant to generate significant parts of this codebase, which the team reviewed, tested and is responsible for. Commits written with Claude carry a `Co-Authored-By: Claude` trailer.
+- **AI assistance:** ChatGPT (OpenAI) and Claude (Anthropic) were used for planning documents. Claude (Anthropic) was used as a coding assistant to generate significant parts of this codebase, which the team reviewed, tested and is responsible for.
 - **External services:** Adaption (OpenAI-compatible inference API) for the optional AI step; Vercel for hosting.
 - **Open-source libraries:** Next.js, React, Zod, TypeScript, Vitest, Playwright, tsx (all under their own licences).
 - **CI:** GitHub Actions.
