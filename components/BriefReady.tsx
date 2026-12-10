@@ -78,10 +78,14 @@ export default function BriefReady() {
 
   const updatePoints = (next: Point[]) => setPoints(addMissing(next));
 
-  async function run() {
-    const raw = input.trim();
+  async function run(source = input) {
+    const raw = source.trim();
     if (!raw) {
       setError("Paste a project request first.");
+      return;
+    }
+    if (raw.length > MAX_INPUT) {
+      setError(`That's ${raw.length.toLocaleString()} characters; the limit is ${MAX_INPUT.toLocaleString()}. Paste just the request itself, without the email thread or signature.`);
       return;
     }
     setError(null);
@@ -202,16 +206,24 @@ export default function BriefReady() {
         <textarea
           id="req"
           value={input}
-          maxLength={MAX_INPUT}
           onChange={(e) => setInput(e.target.value)}
           placeholder="e.g. Build a modern website quickly"
           rows={4}
         />
         <div className="input-row">
           <div className="samples">
-            <span className="muted">Try:</span>
+            <span className="muted">Try a sample:</span>
             {SAMPLES.map((s) => (
-              <button key={s.label} className="chip" onClick={() => setInput(s.text)} type="button">
+              <button
+                key={s.label}
+                className="chip"
+                disabled={loading}
+                onClick={() => {
+                  setInput(s.text);
+                  run(s.text);
+                }}
+                type="button"
+              >
                 {s.label}
               </button>
             ))}
@@ -220,10 +232,10 @@ export default function BriefReady() {
             <label className="check">
               <input type="checkbox" checked={mask} onChange={(e) => setMask(e.target.checked)} /> Mask emails &amp; phone numbers
             </label>
-            <span className="muted small">
+            <span className={`small ${input.length > MAX_INPUT ? "over" : "muted"}`}>
               {input.length}/{MAX_INPUT}
             </span>
-            <button className="primary" onClick={run} disabled={loading} type="button">
+            <button className="primary" onClick={() => run()} disabled={loading} type="button">
               {loading ? "Analysing…" : "Analyse request"}
             </button>
           </div>
