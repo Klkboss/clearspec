@@ -76,6 +76,8 @@ export default function ClearSpec() {
   const [reply, setReply] = useState("");
   const [resolving, setResolving] = useState(false);
   const [changeLog, setChangeLog] = useState<ChangeLogEntry[]>([]);
+  // State from just before the last reply was applied; null hides the Undo button.
+  const [undo, setUndo] = useState<{ points: Point[]; overrides: typeof overrides; changeLog: ChangeLogEntry[] } | null>(null);
   const originalRef = useRef<HTMLDivElement>(null);
 
   // Everything downstream of the points is recomputed by code, never by the model.
@@ -161,6 +163,7 @@ export default function ClearSpec() {
     setMessageEdited(false);
     setActive(null);
     setChangeLog([]);
+    setUndo(null);
     setReply("");
     setTab("brief");
     setMobileTab("review");
@@ -218,6 +221,7 @@ export default function ClearSpec() {
     setResolving(false);
     if (!r) return;
     const out = applyReply(points, r);
+    if (out.log.length) setUndo({ points, overrides, changeLog });
     updatePoints(out.points);
     setChangeLog((l) => [...l, ...out.log]);
     setReply("");
@@ -227,6 +231,15 @@ export default function ClearSpec() {
         ? `${changed} point${changed > 1 ? "s" : ""} updated from the reply`
         : "Nothing in the reply confirms an open point yet",
     );
+  }
+
+  function undoReply() {
+    if (!undo) return;
+    setPoints(undo.points);
+    setOverrides(undo.overrides);
+    setChangeLog(undo.changeLog);
+    setUndo(null);
+    setToast("Reply undone");
   }
 
   // Mobile tab bar: jump to a part of the stacked page; Spec and Ask also pick the panel tab.
@@ -581,6 +594,11 @@ export default function ClearSpec() {
                   <button className="accent" type="button" onClick={resolveReply} disabled={resolving}>
                     {resolving ? "Checking reply…" : "Apply reply"}
                   </button>
+                  {undo && (
+                    <button type="button" onClick={undoReply} disabled={resolving}>
+                      Undo
+                    </button>
+                  )}
                 </div>
                 {error && (
                   <p className="error" role="alert">

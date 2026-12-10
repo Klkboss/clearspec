@@ -91,6 +91,15 @@ describe("Resolve mode (I-3)", () => {
     expect(log.map((e) => e.dimension)).toEqual([6]);
   });
 
+  it("leaves the points it was given untouched, so Undo can restore them exactly", async () => {
+    const before = (await analyze(BAKERY)).points;
+    const original = structuredClone(before);
+    const { log } = applyReply(before, await analyze("The deadline is 1 November 2027 and the budget is ₹40,000. Also add a gallery."));
+    expect(log.map((e) => e.kind)).toContain("upgraded");
+    expect(log.map((e) => e.kind)).toContain("added");
+    expect(before).toEqual(original);
+  });
+
   it("a second reply keeps ids unique", async () => {
     const first = await resolveWith("Also add a gallery.");
     const second = applyReply(first.points, await analyze("Also add a blog."));
