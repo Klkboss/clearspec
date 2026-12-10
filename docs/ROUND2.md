@@ -2,7 +2,7 @@
 
 Team **2611uday.chahal**: Kushagra Chauhan ([Klkboss](https://github.com/Klkboss)), Uday Chahal ([uday2611](https://github.com/uday2611))
 
-- **Live app:** https://briefready-beryl.vercel.app (no login; click a sample to start)
+- **Live app:** https://clearspec-zeta.vercel.app (no login; click a sample to start)
 - **Repository:** https://github.com/Klkboss/clearspec
 - **CI:** [![CI](https://github.com/Klkboss/clearspec/actions/workflows/ci.yml/badge.svg)](https://github.com/Klkboss/clearspec/actions/workflows/ci.yml)
 
@@ -124,11 +124,11 @@ On the full 20-case eval, `gemma-4-26b-a4b-it` ran in AI mode on 20/20 cases. `g
 
 ## 6. Contributions
 
-From `git shortlog -sn` as of the rename to ClearSpec (regenerate with `git shortlog -sn HEAD`):
+From `git shortlog -sn` (regenerate with `git shortlog -sn HEAD`):
 
 | Member | Role | Commits | Contributions |
 | --- | --- | --- | --- |
-| Kushagra Chauhan | AI pipeline, verification and evaluation | 12 | Repo setup; Adaption integration and model benchmark; merge-rule fix; AI deadline and error handling; e2e and CI; I-1 behaviour; I-3 Resolve mode; docs |
+| Kushagra Chauhan | AI pipeline, verification and evaluation | 13 | Repo setup; Adaption integration and model benchmark; merge-rule fix; AI deadline and error handling; e2e and CI; I-1 behaviour; I-3 Resolve mode; docs |
 | Uday Chahal | Product, frontend and UX | 0 so far | Owner of I-1 polish, mobile, accessibility and onboarding ([#1](https://github.com/Klkboss/clearspec/issues/1)–[#4](https://github.com/Klkboss/clearspec/issues/4)) |
 
 **AI assistance:** Claude (Anthropic) was used as a coding assistant for much of this round's code. The team reviewed and tested the code and is responsible for it.

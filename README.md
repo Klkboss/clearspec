@@ -1,6 +1,6 @@
 # ClearSpec
 
-[![CI](https://github.com/Klkboss/clearspec/actions/workflows/ci.yml/badge.svg)](https://github.com/Klkboss/clearspec/actions/workflows/ci.yml) · **Live:** https://briefready-beryl.vercel.app
+[![CI](https://github.com/Klkboss/clearspec/actions/workflows/ci.yml/badge.svg)](https://github.com/Klkboss/clearspec/actions/workflows/ci.yml) · **Live:** https://clearspec-zeta.vercel.app
 
 **Paste a vague project request. Get an honest, editable brief.**
 
