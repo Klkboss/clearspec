@@ -14,6 +14,9 @@ export interface ChangeLogEntry {
   replyQuote: string;
 }
 
+/** How many log entries changed the spec: "open" entries are logged but change nothing. */
+export const changeCount = (log: ChangeLogEntry[]) => log.filter((e) => e.kind !== "open").length;
+
 /**
  * Resolve mode (I-3). `reply` is the client's reply run through the same pipeline,
  * so its quotes are verified against the REPLY text and its labels come from the same rules.

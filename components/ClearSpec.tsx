@@ -15,7 +15,7 @@ import {
   questionsMessage,
 } from "@/lib/compose/brief";
 import { maskPII } from "@/lib/pii";
-import { applyReply, type ChangeLogEntry } from "@/lib/compose/resolve";
+import { applyReply, changeCount, type ChangeLogEntry } from "@/lib/compose/resolve";
 import { segmentText } from "./highlight";
 import { SAMPLES } from "./samples";
 
@@ -221,9 +221,10 @@ export default function ClearSpec() {
     updatePoints(out.points);
     setChangeLog((l) => [...l, ...out.log]);
     setReply("");
+    const changed = changeCount(out.log);
     setToast(
-      out.log.length
-        ? `${out.log.length} point${out.log.length > 1 ? "s" : ""} updated from the reply`
+      changed
+        ? `${changed} point${changed > 1 ? "s" : ""} updated from the reply`
         : "Nothing in the reply confirms an open point yet",
     );
   }
@@ -309,7 +310,7 @@ export default function ClearSpec() {
                 </div>
                 <div className="meter-label">
                   spec dimensions confirmed
-                  {changeLog.length > 0 && ` · +${changeLog.length} from the client's reply`}
+                  {changeCount(changeLog) > 0 && ` · +${changeCount(changeLog)} from the client's reply`}
                 </div>
               </div>
             </div>

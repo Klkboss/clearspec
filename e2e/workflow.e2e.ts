@@ -179,7 +179,9 @@ test("I-3 Resolve mode: the client's reply upgrades open points and the brief an
   await expect(page.locator(".toast")).toHaveText("2 points updated from the reply");
   await expect(page.locator(".point .tag-reply")).toHaveCount(2);
   await expect(page.locator(".field .tag-reply")).toHaveCount(2); // brief says where each fact came from
-  await expect(page.locator(".changelog li")).toHaveCount(2);
+  await expect(page.locator(".changelog li")).toHaveCount(4); // 2 still open from the vague reply, then 2 upgraded
+  await expect(page.locator(".changelog li", { hasText: "Still open" })).toHaveCount(2);
+  await expect(page.locator(".meter-label")).toContainText("+2 from the client's reply");
   await expect(page.locator(".changelog")).toContainText("1 November 2027");
   await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("1 November 2027");
   await expect(page.getByRole("textbox", { name: "Budget", exact: true })).toHaveValue("₹40,000");

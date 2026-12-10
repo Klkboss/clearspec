@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { analyze, type AnalyzeOptions } from "../lib/analyze";
-import { applyReply } from "../lib/compose/resolve";
+import { applyReply, changeCount } from "../lib/compose/resolve";
 import { rankQuestions, readiness } from "../lib/compose/assemble";
 import { briefMarkdown, composeBrief, fieldText } from "../lib/compose/brief";
 
@@ -64,6 +64,17 @@ describe("Resolve mode (I-3)", () => {
     for (const e of log) expect(e).toMatchObject({ kind: "open", beforeLabel: before.find((p) => p.id === e.pointId)!.label });
     expect(log.map((e) => e.dimension).sort()).toEqual([6, 7]);
     expect(points.map((p) => p.label)).toEqual(before.map((p) => p.label));
+  });
+
+  it("a vague reply counts as 0 changes but still lists the open points", async () => {
+    const { log } = await resolveWith("Sometime next month is fine, budget is flexible.");
+    expect(changeCount(log)).toBe(0);
+    expect(log.map((e) => [e.kind, e.dimension, e.beforeLabel])).toEqual([
+      ["open", 6, "unclear"],
+      ["open", 7, "unclear"],
+    ]);
+    const confirmed = await resolveWith("The deadline is 1 November 2027 and the budget is ₹40,000.");
+    expect(changeCount(confirmed.log)).toBe(2);
   });
 
   it("an injected instruction in the reply confirms nothing", async () => {
