@@ -58,16 +58,19 @@ export interface LlmConfig {
   apiKey: string;
   model: string;
   timeoutMs: number;
+  /** Sent as `reasoning_effort` only when set (reasoning models are slow without it). */
+  reasoningEffort?: string;
 }
 
 export function llmConfigFromEnv(env: Record<string, string | undefined> = process.env): LlmConfig | null {
   const apiKey = env.LLM_API_KEY ?? env.ADAPTION_API_KEY;
   const baseUrl = env.LLM_BASE_URL ?? "https://api.prod.adaptionlabs.ai/api/v1";
-  const model = env.LLM_MODEL ?? "glm-5.2";
+  // Fastest model on Adaption that supports json_schema with no quotes discarded (see eval/models.ts).
+  const model = env.LLM_MODEL ?? "gemma-4-26b-a4b-it";
   // Local providers (e.g. Ollama at http://localhost:11434/v1) need no key.
   const isLocal = /localhost|127\.0\.0\.1/.test(baseUrl);
   if (!apiKey && !isLocal) return null;
-  return { baseUrl: baseUrl.replace(/\/$/, ""), apiKey: apiKey ?? "", model, timeoutMs: Number(env.LLM_TIMEOUT_MS ?? 25000) };
+  return { baseUrl: baseUrl.replace(/\/$/, ""), apiKey: apiKey ?? "", model, timeoutMs: Number(env.LLM_TIMEOUT_MS ?? 8000), reasoningEffort: env.LLM_REASONING_EFFORT || undefined };
 }
 
 /** Pulls the first JSON object out of a model reply (handles ```json fences and stray text). */
@@ -80,13 +83,16 @@ export function parseJsonLoose(content: string): unknown {
   return JSON.parse(body.slice(start, end + 1));
 }
 
-async function callOnce(cfg: LlmConfig, request: string, format: "json_schema" | "json_object"): Promise<string> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), cfg.timeoutMs);
+async function callOnce(
+  cfg: LlmConfig,
+  request: string,
+  format: "json_schema" | "json_object",
+  signal: AbortSignal,
+): Promise<string> {
   try {
     const res = await fetch(`${cfg.baseUrl}/chat/completions`, {
       method: "POST",
-      signal: ctrl.signal,
+      signal,
       headers: {
         "Content-Type": "application/json",
         ...(cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {}),
@@ -94,6 +100,7 @@ async function callOnce(cfg: LlmConfig, request: string, format: "json_schema" |
       body: JSON.stringify({
         model: cfg.model,
         temperature: 0,
+        ...(cfg.reasoningEffort ? { reasoning_effort: cfg.reasoningEffort } : {}),
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
           {
@@ -117,8 +124,11 @@ async function callOnce(cfg: LlmConfig, request: string, format: "json_schema" |
     const content = data.choices?.[0]?.message?.content;
     if (!content) throw new Error("Empty model reply");
     return content;
-  } finally {
-    clearTimeout(timer);
+  } catch (e) {
+    if ((e as Error).name === "TimeoutError" || (e as Error).name === "AbortError") {
+      throw new Error(`timed out after ${Math.round(cfg.timeoutMs / 1000)} s`);
+    }
+    throw e;
   }
 }
 
@@ -127,13 +137,15 @@ async function callOnce(cfg: LlmConfig, request: string, format: "json_schema" |
  * the caller passes every proposal through the quote verifier and label rules.
  */
 export async function extractWithLlm(cfg: LlmConfig, request: string): Promise<CandidatePoint[]> {
+  // One deadline for the whole AI step, retries included, so the user never waits longer than timeoutMs.
+  const signal = AbortSignal.timeout(cfg.timeoutMs);
   let content: string;
   try {
-    content = await callOnce(cfg, request, "json_schema");
+    content = await callOnce(cfg, request, "json_schema", signal);
   } catch (e) {
     // Some providers/models don't support json_schema; retry once with plain JSON mode.
     const status = (e as { status?: number }).status;
-    if (status === 400 || status === 422) content = await callOnce(cfg, request, "json_object");
+    if (status === 400 || status === 422) content = await callOnce(cfg, request, "json_object", signal);
     else throw e;
   }
   let parsed: unknown;
@@ -141,7 +153,7 @@ export async function extractWithLlm(cfg: LlmConfig, request: string): Promise<C
     parsed = parseJsonLoose(content);
   } catch {
     // One retry on malformed JSON.
-    parsed = parseJsonLoose(await callOnce(cfg, request, "json_object"));
+    parsed = parseJsonLoose(await callOnce(cfg, request, "json_object", signal));
   }
   const out = LlmOutputSchema.safeParse(parsed);
   if (!out.success) throw new Error("Model output did not match the schema");

@@ -1,6 +1,6 @@
 # BriefReady evaluation
 
-Run: 2026-12-10T06:51:06.173Z · 20 requests · mode: rules-only
+Run: 2026-12-10T07:24:11.596Z · 20 requests · mode: rules-only
 
 | Metric | Result | Target |
 | --- | --- | --- |
@@ -8,7 +8,7 @@ Run: 2026-12-10T06:51:06.173Z · 20 requests · mode: rules-only
 | Expected facts found as Confirmed | 100.0% (47/47) | ≥ 90% |
 | Vague-term recall | 100.0% (26/26) | ≥ 95% |
 | Missing-dimension precision / recall / F1 | 1.00 / 0.96 / 0.98 | F1 ≥ 0.85 |
-| Mean analysis time | 13 ms | p95 < 8 s |
+| Analysis time, mean / p95 / max | 16 / 95 / 125 ms | p95 < 8 s |
 
 | # | Case | Mode | Readiness | Misses |
 | --- | --- | --- | --- | --- |

@@ -8,6 +8,8 @@
     "start": "next start",
     "test": "vitest run",
     "eval": "tsx eval/run.ts",
+    "eval:ai": "tsx eval/run.ts --ai",
+    "eval:models": "tsx eval/models.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
