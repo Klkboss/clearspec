@@ -76,6 +76,13 @@ export default function ClearSpec() {
   const [reply, setReply] = useState("");
   const [resolving, setResolving] = useState(false);
   const [changeLog, setChangeLog] = useState<ChangeLogEntry[]>([]);
+  // State from just before the last applied reply; Undo restores it exactly. One level only.
+  const [undo, setUndo] = useState<{
+    points: Point[];
+    overrides: Partial<Record<DimensionId, string>>;
+    changeLog: ChangeLogEntry[];
+    reply: string;
+  } | null>(null);
   const originalRef = useRef<HTMLDivElement>(null);
 
   // Everything downstream of the points is recomputed by code, never by the model.
@@ -162,6 +169,7 @@ export default function ClearSpec() {
     setActive(null);
     setChangeLog([]);
     setReply("");
+    setUndo(null);
     setTab("brief");
     setMobileTab("review");
     setLoading(false);
@@ -218,6 +226,8 @@ export default function ClearSpec() {
     setResolving(false);
     if (!r) return;
     const out = applyReply(points, r);
+    // applyReply never mutates its input, so these references are an exact copy of the state before the reply.
+    if (out.log.length) setUndo({ points, overrides, changeLog, reply: raw });
     updatePoints(out.points);
     setChangeLog((l) => [...l, ...out.log]);
     setReply("");
@@ -226,6 +236,16 @@ export default function ClearSpec() {
         ? `${out.log.length} point${out.log.length > 1 ? "s" : ""} updated from the reply`
         : "Nothing in the reply confirms an open point yet",
     );
+  }
+
+  function undoReply() {
+    if (!undo) return;
+    setPoints(undo.points); // already passed through addMissing when it was current
+    setOverrides(undo.overrides);
+    setChangeLog(undo.changeLog);
+    setReply(undo.reply);
+    setUndo(null);
+    setToast("Reply undone");
   }
 
   // Mobile tab bar: jump to a part of the stacked page; Spec and Ask also pick the panel tab.
@@ -580,6 +600,11 @@ export default function ClearSpec() {
                   <button className="accent" type="button" onClick={resolveReply} disabled={resolving}>
                     {resolving ? "Checking reply…" : "Apply reply"}
                   </button>
+                  {undo && (
+                    <button type="button" onClick={undoReply} disabled={resolving}>
+                      Undo
+                    </button>
+                  )}
                 </div>
                 {error && (
                   <p className="error" role="alert">

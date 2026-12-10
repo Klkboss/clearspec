@@ -188,6 +188,19 @@ test("I-3 Resolve mode: the client's reply upgrades open points and the brief an
 
   await page.getByRole("tab", { name: /Questions/ }).click();
   await expect(page.locator(".qlist")).not.toContainText("Diwali");
+
+  // Undo puts the points, the brief and the change log back exactly as before the reply.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".toast")).toHaveText("Reply undone");
+  await expect(page.locator(".qlist")).toContainText("Diwali");
+  await expect(page.locator(".tag-reply")).toHaveCount(0);
+  await expect(page.locator(".changelog")).toHaveCount(0);
+  await expect(page.locator(".meter-num")).toHaveText(`${readinessBefore}/12`);
+  await expect(box).toHaveValue("The deadline is 1 November 2027 and the budget is ₹40,000.");
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+  await page.getByRole("tab", { name: "Spec" }).click();
+  await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("To be confirmed");
+  await expect(page.getByRole("textbox", { name: "Budget", exact: true })).toHaveValue("To be confirmed");
 });
 
 test("mobile tab bar jumps to the spec, the questions and the reply box", async ({ page, isMobile }) => {

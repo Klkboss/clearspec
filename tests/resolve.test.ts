@@ -75,6 +75,16 @@ describe("Resolve mode (I-3)", () => {
     expect(log.map((e) => e.dimension)).toEqual([6]);
   });
 
+  it("leaves its input untouched, so Undo can restore the exact state from before the reply", async () => {
+    const before = (await analyze(BAKERY)).points;
+    const copy = structuredClone(before);
+    const { points, log } = applyReply(before, await analyze("The deadline is 1 November 2027 and the budget is ₹40,000."));
+    expect(log).toHaveLength(2);
+    expect(readiness(points)).toBe(readiness(before) + 2);
+    expect(points).not.toEqual(before);
+    expect(before).toEqual(copy); // the snapshot Undo keeps is still the pre-reply state
+  });
+
   it("a second reply keeps ids unique", async () => {
     const first = await resolveWith("Also add a gallery.");
     const second = applyReply(first.points, await analyze("Also add a blog."));
