@@ -276,23 +276,73 @@ button.link {
   border-radius: 8px;
   padding: 12px 14px;
 }
+/* Proofreading marks: the meaning reads from the line style, not only the colour. */
 .hl {
-  border-radius: 4px;
-  padding: 1px 2px;
+  border-radius: 3px;
+  padding: 0 1px;
   cursor: pointer;
   color: inherit;
+  background: none;
+  text-decoration-line: underline;
+  text-decoration-skip-ink: none;
+  text-underline-offset: 5px;
 }
 .hl-confirmed {
-  background: var(--color-confirmed-bg);
-  border-bottom: 2px solid var(--color-confirmed);
+  text-decoration-style: solid;
+  text-decoration-thickness: 2.5px;
+  text-decoration-color: var(--color-confirmed);
 }
 .hl-unclear {
-  background: var(--color-unclear-bg);
-  border-bottom: 2px dashed var(--color-unclear-mark);
+  text-decoration-style: wavy;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--color-unclear-mark);
+  color: var(--color-unclear);
+}
+.hl-conflict {
+  text-decoration-style: wavy;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--color-missing);
+  color: var(--color-missing);
 }
 .hl-hover {
+  background: var(--color-rule-2);
   outline: 2px solid var(--color-blue);
   outline-offset: 1px;
+}
+/* Missing: an insertion caret where nothing was written. */
+.missing-block {
+  border-top: 1px solid var(--color-rule);
+  margin-top: 18px;
+  padding-top: 18px;
+}
+.missing-head {
+  margin: 0 0 10px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-missing);
+}
+.carets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.caret {
+  border: 1px dashed var(--color-missing);
+  border-radius: 8px;
+  background: var(--color-surface);
+  padding: 6px 11px 6px 9px;
+  font-size: 13px;
+  color: var(--color-ink-2);
+}
+.caret span[aria-hidden],
+.caret-inline {
+  color: var(--color-missing);
+  font-weight: 700;
+}
+.caret:hover,
+.caret-active {
+  background: var(--color-missing-bg);
+  border-color: var(--color-missing);
 }
 .hl-active {
   outline: 2px solid var(--color-blue);

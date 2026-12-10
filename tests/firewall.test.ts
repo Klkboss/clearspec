@@ -159,6 +159,14 @@ describe("highlight segments", () => {
     const segs = segmentText(BAKERY, r.points);
     expect(segs.map((s) => s.text).join("")).toBe(BAKERY);
   });
+  it("marks the clashing words as a conflict, vague words as unclear, stated facts as confirmed", async () => {
+    const segs = segmentText(BAKERY, (await analyze(BAKERY)).points);
+    const mark = (w: string) => segs.find((s) => s.text.includes(w))?.label;
+    expect(mark("simple")).toBe("conflict");
+    expect(mark("premium")).toBe("conflict");
+    expect(mark("Diwali")).toBe("unclear");
+    expect(mark("menu page")).toBe("confirmed");
+  });
 });
 
 describe("PII masking", () => {

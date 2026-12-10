@@ -26,6 +26,12 @@ const SERVER_TIMEOUT_MS = 20_000;
 
 const LABEL_TEXT: Record<Label, string> = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
 
+const MARK_TITLE = {
+  confirmed: "Confirmed: click to see the point",
+  unclear: "Unclear: click to see why",
+  conflict: "Conflict: two wishes clash. Click to see the question",
+};
+
 function Tag({ label }: { label: Label | "tbc" }) {
   const text = label === "tbc" ? TBC : LABEL_TEXT[label];
   return <span className={`tag tag-${label}`}>{text}</span>;
@@ -355,7 +361,7 @@ export default function ClearSpec() {
                       onFocus={() => setHover(s.pointIds)}
                       onBlur={() => setHover([])}
                       onClick={() => selectPoint(s.pointIds[0])}
-                      title={s.label === "unclear" ? "Unclear: click to see why" : "Confirmed: click to see the point"}
+                      title={MARK_TITLE[s.label]}
                       tabIndex={0}
                       onKeyDown={(e) => e.key === "Enter" && selectPoint(s.pointIds[0])}
                     >
@@ -367,9 +373,35 @@ export default function ClearSpec() {
                   ),
                 )}
               </div>
+              {byLabel("missing").length > 0 && (
+                <div className="missing-block">
+                  <p className="missing-head">
+                    <span aria-hidden="true">‸</span> Not mentioned anywhere
+                  </p>
+                  <div className="carets">
+                    {byLabel("missing").map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`caret ${active === p.id ? "caret-active" : ""}`}
+                        onClick={() => {
+                          selectPoint(p.id);
+                          document.querySelector<HTMLInputElement>(`#pt-${CSS.escape(p.id)} .answer input`)?.focus({ preventScroll: true });
+                        }}
+                        onMouseEnter={() => setHover([p.id])}
+                        onMouseLeave={() => setHover([])}
+                      >
+                        <span aria-hidden="true">‸</span>
+                        <span className="sr-only">Missing: </span> {DIM[p.dimension].briefField}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <p className="legend small">
-                <span className="hl hl-confirmed">confirmed</span> <span className="hl hl-unclear">unclear</span> · click a
-                highlight to jump to its point, or hover to see it
+                <span className="hl hl-confirmed">confirmed</span> <span className="hl hl-unclear">unclear</span>{" "}
+                <span className="hl hl-conflict">conflict</span> <span className="caret-inline">‸ missing</span> · click a mark to
+                jump to its point, or hover to see it
               </p>
             </section>
 

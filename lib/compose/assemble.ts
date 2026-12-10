@@ -61,6 +61,9 @@ export function readiness(points: Point[]): number {
   return new Set(points.filter((p) => p.label === "confirmed").map((p) => p.dimension)).size;
 }
 
+/** A point that says two of the client's wishes contradict each other. */
+export const isConflict = (p: Point) => p.conflictWith !== undefined || p.claim.startsWith("Conflicting");
+
 export const MAX_QUESTIONS = 7;
 
 /**
@@ -78,7 +81,7 @@ export function rankQuestions(points: Point[], max = MAX_QUESTIONS): Question[] 
   const confirmedDims = new Set(points.filter((p) => p.label === "confirmed").map((p) => p.dimension));
 
   const candidates = [...byDim.entries()].map(([dim, ps]) => {
-    const conflict = ps.find((p) => p.conflictWith !== undefined || p.claim.startsWith("Conflicting"));
+    const conflict = ps.find(isConflict);
     const unclear = ps.find((p) => p.label === "unclear" && p.question) ?? ps.find((p) => p.label === "unclear");
     const lead = conflict ?? unclear ?? ps[0];
     const d = DIM[dim];

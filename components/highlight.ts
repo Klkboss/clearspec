@@ -1,4 +1,5 @@
 import type { Point } from "@/lib/types";
+import { isConflict } from "../lib/compose/assemble";
 
 export interface Segment {
   start: number;
@@ -6,8 +7,8 @@ export interface Segment {
   text: string;
   /** Points whose quote covers this segment. */
   pointIds: string[];
-  /** Strongest label among covering points: unclear beats confirmed. */
-  label?: "confirmed" | "unclear";
+  /** Strongest mark among covering points: conflict beats unclear beats confirmed. */
+  label?: "confirmed" | "unclear" | "conflict";
 }
 
 /**
@@ -16,6 +17,8 @@ export interface Segment {
  */
 export function segmentText(text: string, points: Point[]): Segment[] {
   const quoted = points.filter((p) => p.quote && p.label !== "missing");
+  // Both sides of a clash get the conflict mark: the conflict point and the point it names.
+  const clashing = new Set(points.filter(isConflict).flatMap((p) => [p.id, p.conflictWith ?? ""]));
   const cuts = new Set<number>([0, text.length]);
   for (const p of quoted) {
     cuts.add(Math.max(0, Math.min(text.length, p.quote!.start)));
@@ -28,11 +31,13 @@ export function segmentText(text: string, points: Point[]): Segment[] {
     const end = sorted[i + 1];
     if (end <= start) continue;
     const covering = quoted.filter((p) => p.quote!.start <= start && p.quote!.end >= end);
-    const label = covering.some((p) => p.label === "unclear")
-      ? "unclear"
-      : covering.some((p) => p.label === "confirmed")
-        ? "confirmed"
-        : undefined;
+    const label = covering.some((p) => p.label === "unclear" && clashing.has(p.id))
+      ? "conflict"
+      : covering.some((p) => p.label === "unclear")
+        ? "unclear"
+        : covering.some((p) => p.label === "confirmed")
+          ? "confirmed"
+          : undefined;
     segs.push({ start, end, text: text.slice(start, end), pointIds: covering.map((p) => p.id), label });
   }
   return segs;
