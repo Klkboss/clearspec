@@ -15,6 +15,7 @@ import {
   questionsMessage,
 } from "@/lib/compose/brief";
 import { maskPII } from "@/lib/pii";
+import { applyReply, type ChangeLogEntry } from "@/lib/compose/resolve";
 import { segmentText } from "./highlight";
 import { SAMPLES } from "./samples";
 
@@ -62,6 +63,9 @@ export default function BriefReady() {
   const [toast, setToast] = useState<string | null>(null);
   const [showDebug, setShowDebug] = useState(false);
   const [maskedCount, setMaskedCount] = useState(0);
+  const [reply, setReply] = useState("");
+  const [resolving, setResolving] = useState(false);
+  const [changeLog, setChangeLog] = useState<ChangeLogEntry[]>([]);
   const originalRef = useRef<HTMLDivElement>(null);
 
   // Everything downstream of the points is recomputed by code, never by the model.
@@ -83,21 +87,8 @@ export default function BriefReady() {
 
   const updatePoints = (next: Point[]) => setPoints(addMissing(next));
 
-  async function run(source = input) {
-    const raw = source.trim();
-    if (!raw) {
-      setError("Paste a project request first.");
-      return;
-    }
-    if (raw.length > MAX_INPUT) {
-      setError(`That's ${raw.length.toLocaleString()} characters; the limit is ${MAX_INPUT.toLocaleString()}. Paste just the request itself, without the email thread or signature.`);
-      return;
-    }
-    setError(null);
-    setLoading(true);
-    const { text, count } = mask ? maskPII(raw) : { text: raw, count: 0 };
-    setMaskedCount(count);
-    let res: AnalysisResult;
+  /** Runs the pipeline on the server; null means an input error was shown. */
+  async function fetchAnalysis(text: string): Promise<AnalysisResult | null> {
     // Reliability fallback: if the server can't answer, the same pipeline runs in the browser without the AI step.
     const inBrowser = async (why: string) => {
       const local = await analyze(text);
@@ -114,25 +105,44 @@ export default function BriefReady() {
       if (r.status === 400 || r.status === 413) {
         const j = await r.json().catch(() => ({}));
         setError(j.error ?? "Request rejected.");
-        setLoading(false);
-        return;
+        return null;
       }
-      if (r.status === 429) res = await inBrowser("You've sent a lot of requests this minute, so the AI step is paused for you.");
-      else if (!r.ok) throw new Error(`the server returned an error (HTTP ${r.status})`);
-      else res = await r.json();
+      if (r.status === 429) return await inBrowser("You've sent a lot of requests this minute, so the AI step is paused for you.");
+      if (!r.ok) throw new Error(`the server returned an error (HTTP ${r.status})`);
+      return (await r.json()) as AnalysisResult;
     } catch (e) {
       const name = (e as Error).name;
-      res = await inBrowser(
+      return await inBrowser(
         name === "TimeoutError"
           ? `The server took longer than ${SERVER_TIMEOUT_MS / 1000} s.`
           : `The server couldn't answer (${(e as Error).message}).`,
       );
     }
+  }
+
+  async function run(source = input) {
+    const raw = source.trim();
+    if (!raw) {
+      setError("Paste a project request first.");
+      return;
+    }
+    if (raw.length > MAX_INPUT) {
+      setError(`That's ${raw.length.toLocaleString()} characters; the limit is ${MAX_INPUT.toLocaleString()}. Paste just the request itself, without the email thread or signature.`);
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    const { text, count } = mask ? maskPII(raw) : { text: raw, count: 0 };
+    setMaskedCount(count);
+    const res = await fetchAnalysis(text);
+    if (!res) return setLoading(false);
     setResult(res);
     setPoints(res.points);
     setOverrides({});
     setMessageEdited(false);
     setActive(null);
+    setChangeLog([]);
+    setReply("");
     setTab("brief");
     setLoading(false);
   }
@@ -174,6 +184,27 @@ export default function BriefReady() {
       why: "Confirmed by you (not in the original request).",
     };
     updatePoints([...points, p]);
+  }
+
+  // I-3 Resolve mode: the reply goes through the same pipeline; quotes are verified against the reply.
+  async function resolveReply() {
+    const raw = reply.trim();
+    if (!raw) return setToast("Paste the client's reply first");
+    if (raw.length > MAX_INPUT) return setToast(`Replies are limited to ${MAX_INPUT.toLocaleString()} characters`);
+    setResolving(true);
+    setError(null);
+    const r = await fetchAnalysis(mask ? maskPII(raw).text : raw);
+    setResolving(false);
+    if (!r) return;
+    const out = applyReply(points, r);
+    updatePoints(out.points);
+    setChangeLog((l) => [...l, ...out.log]);
+    setReply("");
+    setToast(
+      out.log.length
+        ? `${out.log.length} point${out.log.length > 1 ? "s" : ""} updated from the reply`
+        : "Nothing in the reply confirms an open point yet",
+    );
   }
 
   async function doCopy(text: string, what: string) {
@@ -395,6 +426,10 @@ export default function BriefReady() {
                           <span className="field-name">{f.field}</span>
                           {f.override ? (
                             <span className="tag tag-user">Edited by you</span>
+                          ) : f.byYou ? (
+                            <span className="tag tag-user">Confirmed by you</span>
+                          ) : f.fromReply ? (
+                            <span className="tag tag-reply">From client reply</span>
                           ) : f.values.length ? (
                             <span className="tag tag-confirmed">From request</span>
                           ) : (
@@ -416,7 +451,7 @@ export default function BriefReady() {
                                   onMouseEnter={() => setHover([p.id])}
                                   onMouseLeave={() => setHover([])}
                                 >
-                                  {p.quote ? `“${p.quote.text}”` : "your answer"}
+                                  {p.replyQuote ? `client reply “${p.replyQuote.text}”` : p.quote ? `“${p.quote.text}”` : "your answer"}
                                 </button>
                               ))}
                           </div>
@@ -517,6 +552,43 @@ export default function BriefReady() {
               )}
             </section>
           </main>
+
+          <section className="card resolve" aria-label="Client reply">
+            <h2>④ Client replied?</h2>
+            <p className="muted small">
+              Paste their answer. It is checked the same way: only points their reply clearly confirms move to Confirmed, and the brief
+              and questions update.
+            </p>
+            <textarea
+              id="reply"
+              aria-label="Client reply"
+              value={reply}
+              onChange={(e) => setReply(e.target.value)}
+              placeholder="e.g. The deadline is 1 November 2027 and the budget is ₹40,000."
+              rows={3}
+            />
+            <div className="btns">
+              <button className="primary" type="button" onClick={resolveReply} disabled={resolving}>
+                {resolving ? "Checking reply…" : "Update from reply"}
+              </button>
+            </div>
+            {changeLog.length > 0 && (
+              <div className="changelog">
+                <b>Change log</b>
+                <ul>
+                  {changeLog.map((c, i) => (
+                    <li key={i}>
+                      <button type="button" className="link" onClick={() => selectPoint(c.pointId)}>
+                        {DIM[c.dimension].name}
+                      </button>
+                      : {c.kind === "upgraded" ? <>{c.before} → <b>{c.after}</b></> : <>added <b>{c.after}</b></>}{" "}
+                      <span className="muted">(client: “{c.replyQuote}”)</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
         </>
       )}
 
@@ -621,11 +693,13 @@ function PointRow({
           <div className="point-claim">{p.claim}</div>
         )}
         {p.quote && <div className="point-quote">“{p.quote.text}”</div>}
+        {p.replyQuote && <div className="point-quote">Client replied: “{p.replyQuote.text}”</div>}
         {p.why && <div className="point-why small">{p.why}</div>}
         <div className="badges">
+          {p.fromReply && <span className="tag tag-reply">From client reply</span>}
           {p.userConfirmed && <span className="tag tag-user">Confirmed by you</span>}
           {p.edited && !p.userConfirmed && <span className="tag tag-user">Edited</span>}
-          <span className="src small muted">{p.source === "llm" ? "AI, verified" : p.source === "rules" ? "rules" : "you"}</span>
+          <span className="src small muted">{p.source === "llm" ? "AI, verified" : p.source === "rules" ? "rules" : p.source === "reply" ? "client reply" : "you"}</span>
         </div>
       </div>
       {p.label === "missing" ? (

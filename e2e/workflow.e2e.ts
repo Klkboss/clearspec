@@ -25,12 +25,13 @@ test("core workflow: sample → review → fix → brief → questions → copy 
   await page.getByRole("textbox", { name: "Answer for Target audience", exact: true }).fill("Local families");
   await page.getByRole("textbox", { name: "Answer for Target audience", exact: true }).press("Enter");
   await expect(page.getByRole("textbox", { name: "Audience", exact: true })).toHaveValue("Local families");
-  await expect(page.locator(".tag-user", { hasText: "Confirmed by you" })).toHaveCount(1);
+  await expect(page.locator(".point .tag-user", { hasText: "Confirmed by you" })).toHaveCount(1);
+  await expect(page.locator(".field .tag-user", { hasText: "Confirmed by you" })).toHaveCount(1); // brief marks it too
   await expect(page.locator(".meter-num")).toContainText("5");
 
   // Relabel an Unclear point (the client said on a call the budget really is open).
   await page.locator(".point-unclear", { hasText: "flexible" }).locator("select").selectOption("confirmed");
-  await expect(page.locator(".tag-user", { hasText: "Confirmed by you" })).toHaveCount(2);
+  await expect(page.locator(".point .tag-user", { hasText: "Confirmed by you" })).toHaveCount(2);
 
   // Copy + download.
   await page.getByRole("button", { name: "Copy brief (Markdown)" }).click();
@@ -153,4 +154,34 @@ test.describe("I-1 source-linked review", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".point-active")).toHaveCount(0);
   });
+});
+
+test("I-3 Resolve mode: the client's reply upgrades open points and the brief and questions recompute", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bakery (mixed)" }).click();
+  await expect(status(page)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("To be confirmed");
+  const readinessBefore = Number(await page.locator(".meter-num").evaluate((e) => e.firstChild?.textContent));
+
+  // A vague reply changes nothing.
+  const box = page.getByRole("textbox", { name: "Client reply" });
+  await box.fill("Sometime next month is fine, budget is flexible.");
+  await page.getByRole("button", { name: "Update from reply" }).click();
+  await expect(page.locator(".toast")).toHaveText("Nothing in the reply confirms an open point yet");
+  await expect(page.locator(".tag-reply")).toHaveCount(0);
+
+  await box.fill("The deadline is 1 November 2027 and the budget is ₹40,000.");
+  await page.getByRole("button", { name: "Update from reply" }).click();
+  await expect(page.locator(".toast")).toHaveText("2 points updated from the reply");
+  await expect(page.locator(".point .tag-reply")).toHaveCount(2);
+  await expect(page.locator(".field .tag-reply")).toHaveCount(2); // brief says where each fact came from
+  await expect(page.locator(".changelog li")).toHaveCount(2);
+  await expect(page.locator(".changelog")).toContainText("1 November 2027");
+  await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("1 November 2027");
+  await expect(page.getByRole("textbox", { name: "Budget", exact: true })).toHaveValue("₹40,000");
+  await expect(page.locator(".prov-link", { hasText: "client reply “1 November 2027”" })).toBeVisible();
+  await expect(page.locator(".meter-num")).toContainText(String(readinessBefore + 2));
+
+  await page.getByRole("tab", { name: /Questions/ }).click();
+  await expect(page.locator(".qlist")).not.toContainText("Diwali");
 });

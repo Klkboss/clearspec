@@ -12,6 +12,10 @@ export interface BriefField {
   override?: string;
   /** Provenance: ids of the Confirmed points the values came from. */
   sourceIds: string[];
+  /** Some values came from the client's later reply (Resolve mode), not the request. */
+  fromReply: boolean;
+  /** Some values were confirmed by the user, not written by the client. */
+  byYou: boolean;
   /** Point ids still open for this field (Unclear/Missing). */
   openPointIds: string[];
 }
@@ -38,6 +42,8 @@ export function composeBrief(points: Point[], overrides: Partial<Record<Dimensio
       values,
       override: override !== undefined && override.trim() !== "" ? override : undefined,
       sourceIds: confirmed.map((p) => p.id),
+      fromReply: confirmed.some((p) => p.fromReply),
+      byYou: confirmed.some((p) => p.userConfirmed),
       openPointIds: open.map((p) => p.id),
     };
   });
@@ -65,11 +71,11 @@ export function questionsMessage(questions: Question[], greeting = "Hi! Thanks f
 }
 
 export function briefMarkdown(fields: BriefField[], checklist: { text: string }[], questions: Question[], original: string): string {
-  const rows = fields.map((f) => `| ${f.field} | ${fieldText(f).replace(/\|/g, "\\|")}${f.override ? " _(edited)_" : ""} |`);
+  const rows = fields.map((f) => `| ${f.field} | ${fieldText(f).replace(/\|/g, "\\|")}${f.override ? " _(edited)_" : f.byYou ? " _(confirmed by you)_" : f.fromReply ? " _(client reply)_" : ""} |`);
   const out = [
     "# Project brief (draft)",
     "",
-    "_Built only from details stated in the client's request. Fields marked “To be confirmed” need the client's answer._",
+    "_Built only from details the client stated (in the request or a later reply) or that you confirmed, as marked. Fields marked “To be confirmed” need the client's answer._",
     "",
     "| Field | Detail |",
     "| --- | --- |",

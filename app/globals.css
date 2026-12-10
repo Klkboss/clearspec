@@ -589,3 +589,23 @@ kbd {
   font-size: 11px;
   font-family: inherit;
 }
+
+/* Resolve mode (I-3) */
+.resolve {
+  margin-top: 16px;
+}
+.resolve textarea {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  font: inherit;
+}
+.tag-reply {
+  background: #ede9fe;
+  color: #5b21b6;
+}
+.changelog ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}

@@ -5,7 +5,7 @@ export type DimensionId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
 export type Label = "confirmed" | "unclear" | "missing";
 
-export type PointSource = "rules" | "llm" | "user";
+export type PointSource = "rules" | "llm" | "user" | "reply";
 
 export interface Quote {
   /** Exact text as it appears in the original request. */
@@ -36,6 +36,10 @@ export interface Point {
   edited: boolean;
   /** True when the user (not the request) confirmed this point, e.g. from a call with the client. */
   userConfirmed?: boolean;
+  /** Resolve mode: confirmed by the client's reply rather than the original request. */
+  fromReply?: boolean;
+  /** Verified span in the client's REPLY text (not the original request). */
+  replyQuote?: Quote;
 }
 
 export type Priority = 1 | 2 | 3;
