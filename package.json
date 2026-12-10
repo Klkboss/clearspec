@@ -10,7 +10,8 @@
     "eval": "tsx eval/run.ts",
     "eval:ai": "tsx eval/run.ts --ai",
     "eval:models": "tsx eval/models.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "next": "15.5.29",
