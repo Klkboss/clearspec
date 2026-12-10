@@ -139,6 +139,13 @@ describe("brief composer", () => {
     expect(fieldText(fields.find((f) => f.dimension === 6)!)).toBe(TBC);
     expect(fieldText(fields.find((f) => f.dimension === 1)!)).toBe("Website");
   });
+  it("records which confirmed points each brief line came from", async () => {
+    const r = await analyze(BAKERY);
+    const f = composeBrief(r.points).find((x) => x.dimension === 3)!;
+    const src = r.points.filter((p) => f.sourceIds.includes(p.id));
+    expect(src.map((p) => p.quote?.text)).toEqual(["online ordering"]);
+    expect(composeBrief(r.points).find((x) => x.dimension === 6)!.sourceIds).toEqual([]); // To be confirmed
+  });
   it("lets user edits override a field", async () => {
     const r = await analyze("Build a modern website quickly");
     const f = composeBrief(r.points, { 6: "1 March 2027" }).find((x) => x.dimension === 6)!;

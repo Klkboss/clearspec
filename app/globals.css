@@ -289,6 +289,10 @@ button.link {
   background: var(--u-bg);
   border-bottom: 2px dashed #e3951b;
 }
+.hl-hover {
+  outline: 2px solid rgba(37, 99, 235, 0.55);
+  outline-offset: 1px;
+}
 .hl-active {
   outline: 2px solid var(--blue);
   animation: pulse 0.8s ease-out 2;
@@ -354,6 +358,9 @@ button.link {
 .point-missing {
   border-left-color: #c94444;
   flex-direction: column;
+}
+.point-hover {
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.35);
 }
 .point-active {
   box-shadow: 0 0 0 2px var(--blue);
@@ -561,4 +568,24 @@ button.link {
   padding: 8px 16px;
   border-radius: 8px;
   font-size: 14px;
+}
+
+/* provenance + keyboard hint (I-1) */
+.prov {
+  margin: 2px 0 4px;
+}
+.prov-link {
+  margin-right: 6px;
+  font-size: inherit;
+}
+.prov-hover {
+  background: var(--c-bg);
+}
+kbd {
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0 4px;
+  font-size: 11px;
+  font-family: inherit;
 }

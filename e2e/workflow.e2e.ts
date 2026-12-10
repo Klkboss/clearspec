@@ -113,3 +113,44 @@ test("no sideways scrolling once results show", async ({ page }) => {
   await expect(status(page)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
+
+test.describe("I-1 source-linked review", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("button", { name: "Bakery (mixed)" }).click();
+    await expect(status(page)).toBeVisible();
+  });
+
+  test("hovering a point highlights its span, and hovering a span highlights its point", async ({ page }) => {
+    const point = page.locator(".point", { hasText: "My nephew will send the photos" }).first();
+    const span = page.locator(".original mark", { hasText: "My nephew will send the photos" });
+    await point.hover();
+    await expect(span).toHaveClass(/hl-hover/);
+    await page.locator("h1").hover();
+    await expect(span).not.toHaveClass(/hl-hover/);
+    await span.hover();
+    await expect(point).toHaveClass(/point-hover/);
+  });
+
+  test("each brief line links back to the point it came from", async ({ page }) => {
+    const link = page.locator(".prov-link", { hasText: "online ordering" });
+    await expect(link).toBeVisible();
+    await link.click();
+    await expect(page.locator(".point-active")).toContainText("online ordering");
+    await expect(page.locator(".original mark.hl-active")).toContainText("online ordering");
+  });
+
+  test("arrow keys and j/k move through the points", async ({ page }) => {
+    const first = page.locator(".point").first();
+    await first.locator(".point-main").focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator(".point").nth(0)).toHaveClass(/point-active/);
+    await page.keyboard.press("j");
+    await expect(page.locator(".point").nth(1)).toHaveClass(/point-active/);
+    await expect(page.locator(".point").nth(1).locator(".point-main")).toBeFocused();
+    await page.keyboard.press("k");
+    await expect(page.locator(".point").nth(0)).toHaveClass(/point-active/);
+    await page.keyboard.press("Escape");
+    await expect(page.locator(".point-active")).toHaveCount(0);
+  });
+});

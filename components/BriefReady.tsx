@@ -56,6 +56,8 @@ export default function BriefReady() {
   const [message, setMessage] = useState("");
   const [messageEdited, setMessageEdited] = useState(false);
   const [active, setActive] = useState<string | null>(null);
+  // Point ids under the pointer/focus, mirrored between the original text, the review list and the brief.
+  const [hover, setHover] = useState<string[]>([]);
   const [tab, setTab] = useState<Tab>("brief");
   const [toast, setToast] = useState<string | null>(null);
   const [showDebug, setShowDebug] = useState(false);
@@ -189,6 +191,22 @@ export default function BriefReady() {
   }
 
   const byLabel = (l: Label) => points.filter((p) => p.label === l);
+  const REVIEW_ORDER: Label[] = ["unclear", "confirmed", "missing"];
+  const isHovered = (ids: string[]) => ids.some((id) => hover.includes(id));
+
+  // ↑/↓ or j/k step through the points in the order they are shown; Esc clears.
+  function onReviewKey(e: React.KeyboardEvent) {
+    if ((e.target as HTMLElement).closest("input, select, textarea")) return;
+    const order = REVIEW_ORDER.flatMap(byLabel);
+    if (e.key === "Escape") return setActive(null);
+    const step = e.key === "ArrowDown" || e.key === "j" ? 1 : e.key === "ArrowUp" || e.key === "k" ? -1 : 0;
+    if (!step || !order.length) return;
+    e.preventDefault();
+    const i = order.findIndex((p) => p.id === active);
+    const next = order[Math.min(order.length - 1, Math.max(0, i < 0 ? 0 : i + step))];
+    selectPoint(next.id);
+    document.querySelector<HTMLElement>(`#pt-${CSS.escape(next.id)} .point-main`)?.focus({ preventScroll: true });
+  }
 
   return (
     <div className="app">
@@ -299,8 +317,12 @@ export default function BriefReady() {
                   s.label ? (
                     <mark
                       key={i}
-                      className={`hl hl-${s.label} ${s.pointIds.includes(active ?? "") ? "hl-active" : ""}`}
+                      className={`hl hl-${s.label} ${s.pointIds.includes(active ?? "") ? "hl-active" : ""} ${isHovered(s.pointIds) ? "hl-hover" : ""}`}
                       data-pids={s.pointIds.join(" ")}
+                      onMouseEnter={() => setHover(s.pointIds)}
+                      onMouseLeave={() => setHover([])}
+                      onFocus={() => setHover(s.pointIds)}
+                      onBlur={() => setHover([])}
                       onClick={() => selectPoint(s.pointIds[0])}
                       title={s.label === "unclear" ? "Unclear: click to see why" : "Confirmed: click to see the point"}
                       tabIndex={0}
@@ -316,17 +338,20 @@ export default function BriefReady() {
               </div>
               <p className="legend small">
                 <span className="hl hl-confirmed">confirmed</span> <span className="hl hl-unclear">unclear</span> · click a
-                highlight to jump to its point
+                highlight to jump to its point, or hover to see it
               </p>
             </section>
 
             {/* ---------- Pane 2: review ---------- */}
-            <section className="card pane" aria-label="Review">
+            <section className="card pane" aria-label="Review" onKeyDown={onReviewKey}>
               <h2>② Review</h2>
               <p className="muted small">
                 {byLabel("confirmed").length} confirmed · {byLabel("unclear").length} unclear · {byLabel("missing").length} missing
               </p>
-              {(["unclear", "confirmed", "missing"] as Label[]).map((l) => (
+              <p className="muted small kbd-hint">
+                Keyboard: <kbd>↑</kbd> <kbd>↓</kbd> (or <kbd>j</kbd> <kbd>k</kbd>) move between points · <kbd>Esc</kbd> clears
+              </p>
+              {REVIEW_ORDER.map((l) => (
                 <div key={l} className="group">
                   <h3>
                     <Tag label={l} />
@@ -337,6 +362,8 @@ export default function BriefReady() {
                       key={p.id}
                       p={p}
                       active={active === p.id}
+                      hovered={hover.includes(p.id)}
+                      onHover={(on) => setHover(on ? [p.id] : [])}
                       onSelect={() => p.quote && selectPoint(p.id)}
                       onRelabel={(lab) => relabel(p.id, lab)}
                       onEdit={(c) => editClaim(p.id, c)}
@@ -374,6 +401,26 @@ export default function BriefReady() {
                             <Tag label="tbc" />
                           )}
                         </div>
+                        {!f.override && f.sourceIds.length > 0 && (
+                          <div className="prov small muted">
+                            from{" "}
+                            {points
+                              .filter((p) => f.sourceIds.includes(p.id))
+                              .map((p) => (
+                                <button
+                                  key={p.id}
+                                  type="button"
+                                  className={`link prov-link ${hover.includes(p.id) ? "prov-hover" : ""}`}
+                                  title={`Show the point: ${p.claim}`}
+                                  onClick={() => selectPoint(p.id)}
+                                  onMouseEnter={() => setHover([p.id])}
+                                  onMouseLeave={() => setHover([])}
+                                >
+                                  {p.quote ? `“${p.quote.text}”` : "your answer"}
+                                </button>
+                              ))}
+                          </div>
+                        )}
                         <textarea
                           className={`field-input ${!f.override && !f.values.length ? "is-tbc" : ""}`}
                           value={fieldText(f)}
@@ -511,6 +558,8 @@ export default function BriefReady() {
 function PointRow({
   p,
   active,
+  hovered,
+  onHover,
   onSelect,
   onRelabel,
   onEdit,
@@ -519,6 +568,8 @@ function PointRow({
 }: {
   p: Point;
   active: boolean;
+  hovered: boolean;
+  onHover: (on: boolean) => void;
   onSelect: () => void;
   onRelabel: (l: "confirmed" | "unclear") => void;
   onEdit: (c: string) => void;
@@ -531,8 +582,21 @@ function PointRow({
   const dim = DIMENSIONS.find((d) => d.id === p.dimension)!;
 
   return (
-    <div id={`pt-${p.id}`} className={`point point-${p.label} ${active ? "point-active" : ""}`}>
-      <div className="point-main" onClick={onSelect} role={p.quote ? "button" : undefined} tabIndex={p.quote ? 0 : -1} onKeyDown={(e) => e.key === "Enter" && onSelect()}>
+    <div
+      id={`pt-${p.id}`}
+      className={`point point-${p.label} ${active ? "point-active" : ""} ${hovered ? "point-hover" : ""}`}
+      onMouseEnter={() => onHover(true)}
+      onMouseLeave={() => onHover(false)}
+    >
+      <div
+        className="point-main"
+        onClick={onSelect}
+        role={p.quote ? "button" : undefined}
+        tabIndex={p.quote ? 0 : -1}
+        onKeyDown={(e) => e.key === "Enter" && onSelect()}
+        onFocus={() => onHover(true)}
+        onBlur={() => onHover(false)}
+      >
         <div className="point-dim small muted">{dim.name}</div>
         {editing ? (
           <input

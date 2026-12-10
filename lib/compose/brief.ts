@@ -10,6 +10,8 @@ export interface BriefField {
   values: string[];
   /** User-typed override. When set, it replaces the generated values. */
   override?: string;
+  /** Provenance: ids of the Confirmed points the values came from. */
+  sourceIds: string[];
   /** Point ids still open for this field (Unclear/Missing). */
   openPointIds: string[];
 }
@@ -35,6 +37,7 @@ export function composeBrief(points: Point[], overrides: Partial<Record<Dimensio
       field: d.briefField,
       values,
       override: override !== undefined && override.trim() !== "" ? override : undefined,
+      sourceIds: confirmed.map((p) => p.id),
       openPointIds: open.map((p) => p.id),
     };
   });
