@@ -1,0 +1,575 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import type { AnalysisResult, DimensionId, Label, Point } from "@/lib/types";
+import { DIM, DIMENSIONS } from "@/lib/dimensions";
+import { analyze, MAX_INPUT } from "@/lib/analyze";
+import { addMissing, rankQuestions, readiness } from "@/lib/compose/assemble";
+import {
+  TBC,
+  briefMarkdown,
+  briefPlainText,
+  composeBrief,
+  composeChecklist,
+  fieldText,
+  questionsMessage,
+} from "@/lib/compose/brief";
+import { maskPII } from "@/lib/pii";
+import { segmentText } from "./highlight";
+import { SAMPLES } from "./samples";
+
+type Tab = "brief" | "checklist" | "questions";
+
+const LABEL_TEXT: Record<Label, string> = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
+
+function Tag({ label }: { label: Label | "tbc" }) {
+  const text = label === "tbc" ? TBC : LABEL_TEXT[label];
+  return <span className={`tag tag-${label}`}>{text}</span>;
+}
+
+async function copy(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    ta.remove();
+    return ok;
+  }
+}
+
+export default function BriefReady() {
+  const [input, setInput] = useState("");
+  const [mask, setMask] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<AnalysisResult | null>(null);
+  const [points, setPoints] = useState<Point[]>([]);
+  const [overrides, setOverrides] = useState<Partial<Record<DimensionId, string>>>({});
+  const [message, setMessage] = useState("");
+  const [messageEdited, setMessageEdited] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("brief");
+  const [toast, setToast] = useState<string | null>(null);
+  const [showDebug, setShowDebug] = useState(false);
+  const [maskedCount, setMaskedCount] = useState(0);
+  const originalRef = useRef<HTMLDivElement>(null);
+
+  // Everything downstream of the points is recomputed by code, never by the model.
+  const questions = useMemo(() => rankQuestions(points), [points]);
+  const ready = useMemo(() => readiness(points), [points]);
+  const fields = useMemo(() => composeBrief(points, overrides), [points, overrides]);
+  const checklist = useMemo(() => composeChecklist(points), [points]);
+  const segments = useMemo(() => (result ? segmentText(result.original, points) : []), [result, points]);
+
+  useEffect(() => {
+    if (!messageEdited) setMessage(questionsMessage(questions));
+  }, [questions, messageEdited]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(null), 1800);
+    return () => clearTimeout(t);
+  }, [toast]);
+
+  const updatePoints = (next: Point[]) => setPoints(addMissing(next));
+
+  async function run() {
+    const raw = input.trim();
+    if (!raw) {
+      setError("Paste a project request first.");
+      return;
+    }
+    setError(null);
+    setLoading(true);
+    const { text, count } = mask ? maskPII(raw) : { text: raw, count: 0 };
+    setMaskedCount(count);
+    let res: AnalysisResult;
+    try {
+      const r = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (r.status === 400 || r.status === 413 || r.status === 429) {
+        const j = await r.json().catch(() => ({}));
+        setError(j.error ?? "Request rejected.");
+        setLoading(false);
+        return;
+      }
+      if (!r.ok) throw new Error(`Server error ${r.status}`);
+      res = await r.json();
+    } catch (e) {
+      // Reliability fallback: the same pipeline runs in the browser without the AI step.
+      res = await analyze(text);
+      res.fallbackReason = `Server unreachable (${(e as Error).message}). Showing rules-only analysis run in your browser.`;
+    }
+    setResult(res);
+    setPoints(res.points);
+    setOverrides({});
+    setMessageEdited(false);
+    setActive(null);
+    setTab("brief");
+    setLoading(false);
+  }
+
+  function selectPoint(id: string) {
+    setActive(id);
+    const el = originalRef.current?.querySelector(`[data-pids~="${id}"]`);
+    el?.scrollIntoView({ behavior: "smooth", block: "center" });
+    document.getElementById(`pt-${id}`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  function relabel(id: string, label: "confirmed" | "unclear") {
+    // A point becomes "confirmed by you" only if the request itself did not confirm it.
+    const origLabel = result?.points.find((o) => o.id === id)?.label;
+    updatePoints(
+      points.map((p) =>
+        p.id === id
+          ? { ...p, label, edited: true, userConfirmed: label === "confirmed" && (p.source === "user" || origLabel !== "confirmed") }
+          : p,
+      ),
+    );
+  }
+
+  const editClaim = (id: string, claim: string) =>
+    updatePoints(points.map((p) => (p.id === id ? { ...p, claim, edited: true } : p)));
+
+  const remove = (id: string) => updatePoints(points.filter((p) => p.id !== id));
+
+  function answerMissing(dim: DimensionId, answer: string) {
+    if (!answer.trim()) return;
+    const p: Point = {
+      id: `u-${Date.now()}`,
+      dimension: dim,
+      label: "confirmed",
+      claim: `${DIM[dim].briefField}: ${answer.trim()}`,
+      source: "user",
+      edited: true,
+      userConfirmed: true,
+      why: "Confirmed by you (not in the original request).",
+    };
+    updatePoints([...points, p]);
+  }
+
+  async function doCopy(text: string, what: string) {
+    setToast((await copy(text)) ? `${what} copied` : "Copy failed: select and copy manually");
+  }
+
+  function download() {
+    if (!result) return;
+    const blob = new Blob([briefMarkdown(fields, checklist, questions, result.original)], { type: "text/markdown" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "project-brief.md";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  const byLabel = (l: Label) => points.filter((p) => p.label === l);
+
+  return (
+    <div className="app">
+      <header className="top">
+        <div>
+          <h1>
+            Brief<span>Ready</span>
+          </h1>
+          <p className="tagline">If the client didn&apos;t write it, BriefReady doesn&apos;t confirm it.</p>
+        </div>
+        {result && (
+          <div className="meter" aria-label={`Readiness ${ready} of 12 dimensions confirmed`}>
+            <div className="meter-num">
+              {ready}
+              <small>/12</small>
+            </div>
+            <div className="meter-bar">
+              <div style={{ width: `${(ready / 12) * 100}%` }} />
+            </div>
+            <div className="meter-label">brief dimensions confirmed</div>
+          </div>
+        )}
+      </header>
+
+      <section className="input card" aria-label="Paste request">
+        <label htmlFor="req" className="input-label">
+          Paste one project request (from email, WhatsApp, Upwork…)
+        </label>
+        <textarea
+          id="req"
+          value={input}
+          maxLength={MAX_INPUT}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="e.g. Build a modern website quickly"
+          rows={4}
+        />
+        <div className="input-row">
+          <div className="samples">
+            <span className="muted">Try:</span>
+            {SAMPLES.map((s) => (
+              <button key={s.label} className="chip" onClick={() => setInput(s.text)} type="button">
+                {s.label}
+              </button>
+            ))}
+          </div>
+          <div className="actions">
+            <label className="check">
+              <input type="checkbox" checked={mask} onChange={(e) => setMask(e.target.checked)} /> Mask emails &amp; phone numbers
+            </label>
+            <span className="muted small">
+              {input.length}/{MAX_INPUT}
+            </span>
+            <button className="primary" onClick={run} disabled={loading} type="button">
+              {loading ? "Analysing…" : "Analyse request"}
+            </button>
+          </div>
+        </div>
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+      </section>
+
+      {result && (
+        <>
+          <div className="status" role="status">
+            <span className={`mode mode-${result.mode}`}>{result.mode === "full" ? "AI + rules, verified" : "Rules-only mode"}</span>
+            {result.fallbackReason && <span className="muted small">{result.fallbackReason}</span>}
+            {maskedCount > 0 && <span className="muted small">{maskedCount} contact detail(s) masked before analysis.</span>}
+            <span className="muted small">Draft: review before sending to your client.</span>
+            <button className="link small" onClick={() => setShowDebug((v) => !v)} type="button">
+              {showDebug ? "Hide" : "Show"} verifier log ({result.discarded.length} discarded)
+            </button>
+          </div>
+
+          {showDebug && (
+            <div className="card debug">
+              <b>Discarded by the quote verifier</b>
+              {result.discarded.length === 0 ? (
+                <p className="muted small">Nothing was discarded. Every AI proposal&apos;s quote was found in the request.</p>
+              ) : (
+                <ul>
+                  {result.discarded.map((d, i) => (
+                    <li key={i}>
+                      <b>{d.claim}</b>: quoted “{d.quote}”. {d.reason}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+
+          <main className="panes">
+            {/* ---------- Pane 1: original ---------- */}
+            <section className="card pane" aria-label="Original request">
+              <h2>① Original request</h2>
+              <div className="original" ref={originalRef}>
+                {segments.map((s, i) =>
+                  s.label ? (
+                    <mark
+                      key={i}
+                      className={`hl hl-${s.label} ${s.pointIds.includes(active ?? "") ? "hl-active" : ""}`}
+                      data-pids={s.pointIds.join(" ")}
+                      onClick={() => selectPoint(s.pointIds[0])}
+                      title={s.label === "unclear" ? "Unclear: click to see why" : "Confirmed: click to see the point"}
+                      tabIndex={0}
+                      onKeyDown={(e) => e.key === "Enter" && selectPoint(s.pointIds[0])}
+                    >
+                      {s.text}
+                      <span className="sr-only"> ({s.label})</span>
+                    </mark>
+                  ) : (
+                    <span key={i}>{s.text}</span>
+                  ),
+                )}
+              </div>
+              <p className="legend small">
+                <span className="hl hl-confirmed">confirmed</span> <span className="hl hl-unclear">unclear</span> · click a
+                highlight to jump to its point
+              </p>
+            </section>
+
+            {/* ---------- Pane 2: review ---------- */}
+            <section className="card pane" aria-label="Review">
+              <h2>② Review</h2>
+              <p className="muted small">
+                {byLabel("confirmed").length} confirmed · {byLabel("unclear").length} unclear · {byLabel("missing").length} missing
+              </p>
+              {(["unclear", "confirmed", "missing"] as Label[]).map((l) => (
+                <div key={l} className="group">
+                  <h3>
+                    <Tag label={l} />
+                  </h3>
+                  {byLabel(l).length === 0 && <p className="muted small">None.</p>}
+                  {byLabel(l).map((p) => (
+                    <PointRow
+                      key={p.id}
+                      p={p}
+                      active={active === p.id}
+                      onSelect={() => p.quote && selectPoint(p.id)}
+                      onRelabel={(lab) => relabel(p.id, lab)}
+                      onEdit={(c) => editClaim(p.id, c)}
+                      onRemove={() => remove(p.id)}
+                      onAnswer={(a) => answerMissing(p.dimension, a)}
+                    />
+                  ))}
+                </div>
+              ))}
+            </section>
+
+            {/* ---------- Pane 3: outputs ---------- */}
+            <section className="card pane" aria-label="Brief, checklist and questions">
+              <div className="tabs" role="tablist">
+                {(["brief", "checklist", "questions"] as Tab[]).map((t) => (
+                  <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)} type="button">
+                    {t === "brief" ? "③ Brief" : t === "checklist" ? "Checklist" : `Questions (${questions.length})`}
+                  </button>
+                ))}
+              </div>
+
+              {tab === "brief" && (
+                <div>
+                  <p className="muted small">Built only from confirmed points. Click a field to edit it.</p>
+                  <div className="brief">
+                    {fields.map((f) => (
+                      <div key={f.dimension} className="field">
+                        <div className="field-head">
+                          <span className="field-name">{f.field}</span>
+                          {f.override ? (
+                            <span className="tag tag-user">Edited by you</span>
+                          ) : f.values.length ? (
+                            <span className="tag tag-confirmed">From request</span>
+                          ) : (
+                            <Tag label="tbc" />
+                          )}
+                        </div>
+                        <textarea
+                          className={`field-input ${!f.override && !f.values.length ? "is-tbc" : ""}`}
+                          value={fieldText(f)}
+                          rows={1}
+                          onFocus={(e) => {
+                            if (!f.override && !f.values.length) e.currentTarget.select();
+                          }}
+                          onChange={(e) => {
+                            const v = e.target.value;
+                            setOverrides((o) => ({ ...o, [f.dimension]: v === TBC ? "" : v }));
+                          }}
+                          aria-label={f.field}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                  <div className="btns">
+                    <button className="primary" type="button" onClick={() => doCopy(briefMarkdown(fields, checklist, questions, result.original), "Brief (Markdown)")}>
+                      Copy brief (Markdown)
+                    </button>
+                    <button type="button" onClick={() => doCopy(briefPlainText(fields, checklist), "Brief (plain text)")}>
+                      Copy as plain text
+                    </button>
+                    <button type="button" onClick={download}>
+                      Download .md
+                    </button>
+                    {Object.keys(overrides).length > 0 && (
+                      <button type="button" className="link" onClick={() => setOverrides({})}>
+                        Reset edits
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {tab === "checklist" && (
+                <div>
+                  <p className="muted small">Deliverables the client actually stated.</p>
+                  {checklist.length === 0 ? (
+                    <p className="tbc-box">No deliverables are confirmed yet. Send the questions first.</p>
+                  ) : (
+                    <ul className="checklist">
+                      {checklist.map((c) => (
+                        <li key={c.id}>
+                          <label>
+                            <input type="checkbox" /> {c.text}
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="btns">
+                    <button type="button" onClick={() => doCopy(checklist.map((c) => `- [ ] ${c.text}`).join("\n") || "- [ ] To be confirmed", "Checklist")}>
+                      Copy checklist
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {tab === "questions" && (
+                <div>
+                  <p className="muted small">Ranked: P1 blocks scope or the estimate · P2 affects cost or effort · P3 is preference.</p>
+                  <ol className="qlist">
+                    {questions.map((q) => (
+                      <li key={q.id}>
+                        <span className={`prio p${q.priority}`}>P{q.priority}</span> {q.text}
+                      </li>
+                    ))}
+                  </ol>
+                  <label className="input-label" htmlFor="msg">
+                    Message to send (editable)
+                  </label>
+                  <textarea
+                    id="msg"
+                    className="msg"
+                    rows={9}
+                    value={message}
+                    onChange={(e) => {
+                      setMessage(e.target.value);
+                      setMessageEdited(true);
+                    }}
+                  />
+                  <div className="btns">
+                    <button className="primary" type="button" onClick={() => doCopy(message, "Questions")}>
+                      Copy questions
+                    </button>
+                    {messageEdited && (
+                      <button type="button" className="link" onClick={() => setMessageEdited(false)}>
+                        Regenerate
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </section>
+          </main>
+        </>
+      )}
+
+      {!result && (
+        <section className="how">
+          <div className="card">
+            <b>1 · Paste</b>
+            <p>One request, in English or Hinglish.</p>
+          </div>
+          <div className="card">
+            <b>2 · Review</b>
+            <p>Every point is Confirmed, Unclear or Missing, with the client&apos;s exact words highlighted.</p>
+          </div>
+          <div className="card">
+            <b>3 · Fix</b>
+            <p>Relabel, edit, or answer missing items from your call with the client.</p>
+          </div>
+          <div className="card">
+            <b>4 · Send</b>
+            <p>Copy the brief and a short, prioritised list of questions.</p>
+          </div>
+        </section>
+      )}
+
+      <footer className="foot small muted">
+        BriefReady · Team 2611uday.chahal · The AI only proposes points; code checks every quote against your request,
+        and the brief is written from confirmed points only. Your request is not stored.
+      </footer>
+
+      {toast && (
+        <div className="toast" role="status">
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PointRow({
+  p,
+  active,
+  onSelect,
+  onRelabel,
+  onEdit,
+  onRemove,
+  onAnswer,
+}: {
+  p: Point;
+  active: boolean;
+  onSelect: () => void;
+  onRelabel: (l: "confirmed" | "unclear") => void;
+  onEdit: (c: string) => void;
+  onRemove: () => void;
+  onAnswer: (a: string) => void;
+}) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(p.claim);
+  const [answer, setAnswer] = useState("");
+  const dim = DIMENSIONS.find((d) => d.id === p.dimension)!;
+
+  return (
+    <div id={`pt-${p.id}`} className={`point point-${p.label} ${active ? "point-active" : ""}`}>
+      <div className="point-main" onClick={onSelect} role={p.quote ? "button" : undefined} tabIndex={p.quote ? 0 : -1} onKeyDown={(e) => e.key === "Enter" && onSelect()}>
+        <div className="point-dim small muted">{dim.name}</div>
+        {editing ? (
+          <input
+            className="point-edit"
+            value={draft}
+            autoFocus
+            onClick={(e) => e.stopPropagation()}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                onEdit(draft);
+                setEditing(false);
+              }
+              if (e.key === "Escape") setEditing(false);
+            }}
+            onBlur={() => {
+              onEdit(draft);
+              setEditing(false);
+            }}
+          />
+        ) : (
+          <div className="point-claim">{p.claim}</div>
+        )}
+        {p.quote && <div className="point-quote">“{p.quote.text}”</div>}
+        {p.why && <div className="point-why small">{p.why}</div>}
+        <div className="badges">
+          {p.userConfirmed && <span className="tag tag-user">Confirmed by you</span>}
+          {p.edited && !p.userConfirmed && <span className="tag tag-user">Edited</span>}
+          <span className="src small muted">{p.source === "llm" ? "AI, verified" : p.source === "rules" ? "rules" : "you"}</span>
+        </div>
+      </div>
+      {p.label === "missing" ? (
+        <form
+          className="answer"
+          onSubmit={(e) => {
+            e.preventDefault();
+            onAnswer(answer);
+            setAnswer("");
+          }}
+        >
+          <input value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Client answered? Add it here" aria-label={`Answer for ${dim.name}`} />
+          <button type="submit" className="small-btn">
+            Add
+          </button>
+        </form>
+      ) : (
+        <div className="point-tools">
+          <select
+            value={p.label}
+            aria-label="Change label"
+            onChange={(e) => onRelabel(e.target.value as "confirmed" | "unclear")}
+          >
+            <option value="confirmed">Confirmed</option>
+            <option value="unclear">Unclear</option>
+          </select>
+          <button className="icon" title="Edit" aria-label="Edit point" type="button" onClick={() => { setDraft(p.claim); setEditing(true); }}>
+            ✎
+          </button>
+          <button className="icon" title="Delete" aria-label="Delete point" type="button" onClick={onRemove}>
+            ✕
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

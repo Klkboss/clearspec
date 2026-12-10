@@ -1,0 +1,57 @@
+import type { AnalysisResult } from "./types";
+import { runRules, resetIds } from "./engine/rules";
+import { applyLabelRules, resetLabelIds, type CandidatePoint } from "./verify/labels";
+import { addMissing, mergePoints, rankQuestions, readiness } from "./compose/assemble";
+
+export const MAX_INPUT = 4000;
+
+export interface AnalyzeOptions {
+  /** Returns LLM proposals. Omit for rules-only analysis. */
+  propose?: (text: string) => Promise<CandidatePoint[]>;
+}
+
+/**
+ * Stage A: propose (rules + optional LLM)  →  Stage B: verify & label  →  Stage C: compose.
+ * Pure apart from the optional `propose` call, so the API route, the browser fallback
+ * and the evaluation script all run exactly the same pipeline.
+ */
+export async function analyze(input: string, opts: AnalyzeOptions = {}): Promise<AnalysisResult> {
+  const t0 = Date.now();
+  const original = input.slice(0, MAX_INPUT);
+  resetIds();
+  resetLabelIds();
+
+  const rulePoints = runRules(original);
+
+  let mode: AnalysisResult["mode"] = "rules-only";
+  let fallbackReason: string | undefined = opts.propose ? undefined : "No AI model configured.";
+  let llmPoints: AnalysisResult["points"] = [];
+  let discarded: AnalysisResult["discarded"] = [];
+
+  if (opts.propose) {
+    try {
+      const candidates = await opts.propose(original);
+      const labelled = applyLabelRules(original, candidates);
+      llmPoints = labelled.points;
+      discarded = labelled.discarded;
+      mode = "full";
+    } catch (e) {
+      fallbackReason = `AI step unavailable (${(e as Error).message.slice(0, 120)}). Showing rules-only analysis.`;
+    }
+  }
+
+  const points = addMissing(mergePoints(rulePoints, llmPoints)).sort(
+    (a, b) => a.dimension - b.dimension || (a.quote?.start ?? 1e9) - (b.quote?.start ?? 1e9),
+  );
+
+  return {
+    original,
+    points,
+    questions: rankQuestions(points),
+    readiness: readiness(points),
+    mode,
+    fallbackReason,
+    discarded,
+    elapsedMs: Date.now() - t0,
+  };
+}

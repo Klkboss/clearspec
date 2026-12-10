@@ -1,0 +1,307 @@
+import type { DimensionId, Point } from "../types";
+import { DIM } from "../dimensions";
+import { GROUPS, LEXICON_SORTED, type VagueTerm } from "./lexicon";
+import { CONFLICT_PAIRS } from "./conflicts";
+import {
+  COUNT_RE,
+  DATE_RE,
+  DURATION_RE,
+  MONEY_RE,
+  NAMED_PAGE_RE,
+  dropOverlaps,
+  findAll,
+  phraseRegex,
+  type Span,
+} from "./patterns";
+
+// ---------------------------------------------------------------------------
+// Fact vocabularies: explicit, checkable statements. Matching one of these is
+// what lets the rules engine mark something Confirmed — always with a quote.
+// ---------------------------------------------------------------------------
+
+const PROJECT_TYPES: Record<string, string> = {
+  "landing page": "Landing page",
+  "one page site": "One-page website",
+  "one-page site": "One-page website",
+  "web app": "Web app",
+  "web application": "Web app",
+  "mobile app": "Mobile app",
+  "android app": "Android app",
+  "ios app": "iOS app",
+  app: "App",
+  application: "App",
+  website: "Website",
+  "web site": "Website",
+  site: "Website",
+  "ecommerce store": "E-commerce store",
+  "e-commerce store": "E-commerce store",
+  "ecommerce website": "E-commerce website",
+  "e-commerce website": "E-commerce website",
+  "online store": "Online store",
+  "shopify store": "Shopify store",
+  store: "Online store",
+  "wordpress site": "WordPress website",
+  logo: "Logo",
+  "brand identity": "Brand identity",
+  dashboard: "Dashboard",
+  portfolio: "Portfolio",
+  "portfolio site": "Portfolio website",
+  blog: "Blog",
+  chatbot: "Chatbot",
+  "chat bot": "Chatbot",
+  redesign: "Redesign of an existing product",
+  "pricing page text": "Content update",
+  "browser extension": "Browser extension",
+  "landing pages": "Landing pages",
+};
+
+const FEATURES: Record<string, string> = {
+  "contact form": "Contact form",
+  "signup form": "Signup form",
+  "sign-up form": "Signup form",
+  "sign up form": "Signup form",
+  "enquiry form": "Enquiry form",
+  "inquiry form": "Enquiry form",
+  login: "Login",
+  "log in": "Login",
+  "sign in": "Login",
+  registration: "User registration",
+  "user accounts": "User accounts",
+  payments: "Payments",
+  payment: "Payments",
+  "payment gateway": "Payment gateway",
+  "online ordering": "Online ordering",
+  "order online": "Online ordering",
+  "book classes": "Class booking",
+  booking: "Booking",
+  "appointment booking": "Appointment booking",
+  appointments: "Appointment booking",
+  cart: "Shopping cart",
+  checkout: "Checkout",
+  search: "Search",
+  filters: "Filters",
+  "live chat": "Live chat",
+  "admin panel": "Admin panel",
+  "admin dashboard": "Admin panel",
+  gallery: "Gallery",
+  newsletter: "Newsletter signup",
+  reviews: "Reviews",
+  testimonials: "Testimonials",
+  notifications: "Notifications",
+  "push notifications": "Push notifications",
+  membership: "Membership",
+  "multi-language": "Multi-language support",
+  multilingual: "Multi-language support",
+  "whatsapp button": "WhatsApp button",
+  "whatsapp integration": "WhatsApp integration",
+  "google maps": "Map",
+  map: "Map",
+  "answers customer questions": "Answers customer questions",
+  "theme customisation": "Theme customisation",
+  "theme customization": "Theme customisation",
+  "faq section": "FAQ section",
+  "track orders": "Order tracking",
+  "order tracking": "Order tracking",
+  invoices: "Invoices",
+  "charts": "Charts",
+  reports: "Reports",
+  "export to excel": "Export to Excel",
+};
+
+const PLATFORMS: Record<string, string> = {
+  android: "Android",
+  ios: "iOS",
+  iphone: "iOS",
+  shopify: "Shopify",
+  wordpress: "WordPress",
+  wix: "Wix",
+  webflow: "Webflow",
+  squarespace: "Squarespace",
+  react: "React",
+  "next.js": "Next.js",
+  flutter: "Flutter",
+  mailchimp: "Mailchimp",
+  excel: "Excel",
+  "google sheets": "Google Sheets",
+  stripe: "Stripe",
+  razorpay: "Razorpay",
+  upi: "UPI",
+  "power bi": "Power BI",
+  tableau: "Tableau",
+  figma: "Figma",
+  "existing site": "Existing website",
+  "existing website": "Existing website",
+};
+
+const HOSTING = ["domain", "hosting", "server", "deploy", "deployment", "aws", "vercel", "netlify", "godaddy", "hostinger"];
+const DONE = [
+  "revision", "revisions", "rounds of revisions", "revision rounds", "handover", "source code", "training",
+  "maintenance", "support for", "documentation",
+];
+const DESIGN = ["brand colours", "brand colors", "brand guidelines", "our logo", "style guide", "figma file", "mockups", "wireframes"];
+const AUDIENCE_RE =
+  /\b(?:for|our|serve|serving|target(?:ing)?)\s+(?:our\s+|the\s+|local\s+|existing\s+)?(?:customers|members|students|users|clients|patients|visitors|employees|parents|kids|children|tourists|small businesses|businesses|shoppers|buyers|subscribers|readers|gym members|investors)\b/gi;
+const CONTENT_RE =
+  /\b(?:we|i|i'll|i will|we'll|we will|my [a-z]+|our [a-z]+|client|they)\s+(?:will\s+|can\s+|shall\s+)?(?:provide|send|write|share|supply|give|handle|prepare)\s+(?:all\s+|the\s+|our\s+|its\s+)?(?:[a-z]+\s+){0,2}?(?:photos|images|pictures|text|copy|content|screenshots|logo|videos|product photos|data|menu|descriptions)(?:\s*(?:,|and|&)\s*(?:the\s+|all\s+)?(?:photos|images|pictures|text|copy|content|screenshots|logo|videos|product photos|data|menu|descriptions))*\b/gi;
+const CONTENT_RE2 = /\b(?:photos|images|text|copy|content|data|logo)\s+(?:is|are|will be)\s+(?:ready|provided|available|in\s+[a-z]+)\b/gi;
+const REFERENCE_RE = /\b(?:like|similar to|same as|inspired by)\s+(?:our competitor\s+|the\s+)?(?:[A-Z][\w-]*(?:\.[a-z]{2,})?|[a-z0-9-]+\.(?:com|in|io|ai|co|org|net))(?:'s)?/g;
+
+// ---------------------------------------------------------------------------
+
+let counter = 0;
+const nextId = (prefix: string) => `${prefix}-${++counter}`;
+export const resetIds = () => {
+  counter = 0;
+};
+
+function point(
+  dimension: DimensionId,
+  label: "confirmed" | "unclear",
+  claim: string,
+  span: Span,
+  extra: Partial<Point> = {},
+): Point {
+  return {
+    id: nextId("r"),
+    dimension,
+    label,
+    claim,
+    quote: { text: span.text, start: span.start, end: span.end },
+    source: "rules",
+    edited: false,
+    ...extra,
+  };
+}
+
+function vocabPoints(text: string, vocab: Record<string, string>, dim: DimensionId, prefix: string): Point[] {
+  const spans = dropOverlaps(findAll(phraseRegex(Object.keys(vocab)), text));
+  const seen = new Set<string>();
+  const out: Point[] = [];
+  for (const s of spans) {
+    const name = vocab[s.text.toLowerCase()];
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    out.push(point(dim, "confirmed", `${prefix}: ${name}`, s));
+  }
+  return out;
+}
+
+export interface VagueHit extends Span {
+  term: VagueTerm;
+}
+
+/** Finds every vague term, longest match first, without overlaps. */
+export function findVagueTerms(text: string): VagueHit[] {
+  const hits: VagueHit[] = [];
+  for (const term of LEXICON_SORTED) {
+    for (const s of findAll(phraseRegex([term.term]), text)) hits.push({ ...s, term });
+  }
+  hits.sort((a, b) => b.end - b.start - (a.end - a.start) || a.start - b.start);
+  return dropOverlaps(hits).sort((a, b) => a.start - b.start);
+}
+
+export function runRules(text: string): Point[] {
+  const points: Point[] = [];
+
+  // ---- Unclear: vague terms (deterministic, so "ASAP" is always caught) ----
+  const vague = findVagueTerms(text);
+  const vagueSpans = vague.map((v) => ({ start: v.start, end: v.end }));
+  const overlapsVague = (s: Span) => vagueSpans.some((v) => s.start < v.end && v.start < s.end);
+
+  for (const v of vague) {
+    const g = GROUPS[v.term.group];
+    points.push(
+      point(v.term.dimension, "unclear", `${DIM[v.term.dimension].briefField}: “${v.text}” is vague`, v, {
+        vagueTerm: v.text,
+        why: g.why(v.text) + (v.term.hinglish ? " (Hinglish)" : ""),
+        question: g.question(v.text),
+      }),
+    );
+  }
+
+  // References to other products ("like Swiggy", "like xyz.com")
+  for (const s of findAll(REFERENCE_RE, text)) {
+    points.push(
+      point(2, "unclear", `Scope described by reference: “${s.text}”`, s, {
+        vagueTerm: s.text,
+        why: GROUPS.reference.why(s.text),
+        question: GROUPS.reference.question(s.text),
+      }),
+    );
+  }
+
+  // ---- Confirmed: explicit facts ----
+  points.push(...vocabPoints(text, PROJECT_TYPES, 1, "Project type"));
+
+  for (const s of dropOverlaps([...findAll(COUNT_RE, text), ...findAll(NAMED_PAGE_RE, text)])) {
+    points.push(point(2, "confirmed", `Deliverable: ${s.text}`, s));
+  }
+
+  points.push(...vocabPoints(text, FEATURES, 3, "Feature").filter((p) => !overlapsVague(p.quote as Span)));
+
+  for (const s of dropOverlaps([...findAll(CONTENT_RE, text), ...findAll(CONTENT_RE2, text)])) {
+    points.push(point(4, "confirmed", `Content: ${s.text}`, s));
+  }
+
+  for (const s of dropOverlaps(findAll(phraseRegex(DESIGN), text))) {
+    points.push(point(5, "confirmed", `Design input: ${s.text}`, s));
+  }
+
+  for (const s of dropOverlaps([...findAll(DATE_RE, text), ...findAll(DURATION_RE, text)])) {
+    const hasYear = /\d{4}/.test(s.text) || /\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}/.test(s.text);
+    points.push(
+      point(6, "confirmed", `Deadline: ${s.text}`, s, hasYear || /^(in|within)/i.test(s.text) ? {} : { why: "Year not stated; assumed to be the next occurrence only after the client confirms." }),
+    );
+  }
+
+  for (const s of dropOverlaps(findAll(MONEY_RE, text))) {
+    // Skip numbers that are really counts or dates ("50 products" never matches MONEY_RE without a unit).
+    points.push(point(7, "confirmed", `Budget: ${s.text}`, s));
+  }
+
+  for (const s of dropOverlaps(findAll(AUDIENCE_RE, text))) {
+    points.push(point(8, "confirmed", `Audience: ${s.text.replace(/^(for|our|serve|serving|targeting|target)\s+/i, "")}`, s));
+  }
+
+  points.push(...vocabPoints(text, PLATFORMS, 9, "Platform / tech"));
+
+  for (const s of dropOverlaps(findAll(phraseRegex(HOSTING), text))) {
+    points.push(point(10, "confirmed", `Hosting/domain mentioned: “${s.text}”`, s));
+  }
+  for (const s of dropOverlaps(findAll(phraseRegex(DONE), text))) {
+    points.push(point(12, "confirmed", `Completion detail: “${s.text}”`, s));
+  }
+
+  // ---- Conflicts between wording ----
+  const conflicts = findConflicts(text, points);
+  // A conflict replaces the plain vague-term point on the same words, so it isn't listed twice.
+  const conflictSpans = new Set(conflicts.map((c) => `${c.quote!.start}:${c.quote!.end}`));
+  const kept = points.filter((p) => !(p.vagueTerm && p.quote && conflictSpans.has(`${p.quote.start}:${p.quote.end}`)));
+
+  return [...kept, ...conflicts];
+}
+
+export function findConflicts(text: string, existing: Point[]): Point[] {
+  const out: Point[] = [];
+  for (const pair of CONFLICT_PAIRS) {
+    const a = findAll(phraseRegex(pair.a), text)[0];
+    const b = findAll(phraseRegex(pair.b), text)[0];
+    if (!a || !b || (a.start < b.end && b.start < a.end)) continue;
+    const bPoint = existing.find((p) => p.quote && p.quote.start === b.start && p.quote.end === b.end);
+    const id = nextId("c");
+    out.push({
+      id,
+      dimension: pair.dimension,
+      label: "unclear",
+      claim: `Conflicting wishes: “${a.text}” vs “${b.text}”`,
+      quote: { text: a.text, start: a.start, end: a.end },
+      vagueTerm: a.text,
+      conflictWith: bPoint?.id,
+      why: `“${a.text}” and “${b.text}” pull in opposite directions.`,
+      question: pair.question(a.text, b.text),
+      source: "rules",
+      edited: false,
+    });
+  }
+  return out;
+}
