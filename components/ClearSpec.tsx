@@ -221,11 +221,12 @@ export default function ClearSpec() {
     setResolving(false);
     if (!r) return;
     const out = applyReply(points, r);
-    if (out.log.length) setUndo({ points, overrides, changeLog });
+    const changed = changeCount(out.log);
+    // "open" entries are logged but change nothing, so they don't earn an Undo.
+    if (changed) setUndo({ points, overrides, changeLog });
     updatePoints(out.points);
     setChangeLog((l) => [...l, ...out.log]);
     setReply("");
-    const changed = changeCount(out.log);
     setToast(
       changed
         ? `${changed} point${changed > 1 ? "s" : ""} updated from the reply`

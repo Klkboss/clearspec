@@ -201,7 +201,9 @@ test("I-3 Resolve mode: the client's reply upgrades open points and the brief an
   await expect(undo).toHaveCount(0);
   await expect(page.locator(".counts")).toHaveText(countsBefore!);
   await expect(page.locator(".tag-reply")).toHaveCount(0);
-  await expect(page.locator(".changelog")).toHaveCount(0);
+  // Only the earlier vague reply's entries remain: they were in the log before this reply.
+  await expect(page.locator(".changelog li")).toHaveCount(2);
+  await expect(page.locator(".changelog li", { hasText: "Still open" })).toHaveCount(2);
   await expect(page.locator(".meter-num")).toContainText(String(readinessBefore));
   await expect(page.locator(".qlist")).toContainText("Diwali");
   await page.getByRole("tab", { name: "Spec" }).click();
