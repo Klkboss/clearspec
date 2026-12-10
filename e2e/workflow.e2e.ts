@@ -189,3 +189,23 @@ test("I-3 Resolve mode: the client's reply upgrades open points and the brief an
   await page.getByRole("tab", { name: /Questions/ }).click();
   await expect(page.locator(".qlist")).not.toContainText("Diwali");
 });
+
+test("mobile tab bar jumps to the spec, the questions and the reply box", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "the tab bar only shows on small screens");
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bakery (mixed)" }).click();
+  await expect(status(page)).toBeVisible();
+  const bar = page.getByRole("navigation", { name: "Sections" });
+  await expect(bar).toBeVisible();
+
+  await bar.getByRole("button", { name: /Ask/ }).click();
+  await expect(page.getByRole("tab", { name: /Questions/ })).toHaveAttribute("aria-selected", "true");
+  await expect(page.locator(".qlist")).toBeInViewport();
+
+  await bar.getByRole("button", { name: "Spec" }).click();
+  await expect(page.getByRole("tab", { name: "Spec" })).toHaveAttribute("aria-selected", "true");
+  await expect(bar.getByRole("button", { name: "Spec" })).toHaveAttribute("aria-current", "true");
+
+  await bar.getByRole("button", { name: "Reply" }).click();
+  await expect(page.getByRole("textbox", { name: "Client reply" })).toBeInViewport();
+});

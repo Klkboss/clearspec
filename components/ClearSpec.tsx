@@ -20,6 +20,7 @@ import { segmentText } from "./highlight";
 import { SAMPLES } from "./samples";
 
 type Tab = "brief" | "checklist" | "questions";
+type MobileTab = "review" | "spec" | "ask" | "reply";
 
 // The server gives the AI 8 s; this only catches a server or network that hangs.
 const SERVER_TIMEOUT_MS = 20_000;
@@ -68,6 +69,7 @@ export default function ClearSpec() {
   // Point ids under the pointer/focus, mirrored between the original text, the review list and the brief.
   const [hover, setHover] = useState<string[]>([]);
   const [tab, setTab] = useState<Tab>("brief");
+  const [mobileTab, setMobileTab] = useState<MobileTab>("review");
   const [toast, setToast] = useState<string | null>(null);
   const [showDebug, setShowDebug] = useState(false);
   const [maskedCount, setMaskedCount] = useState(0);
@@ -161,6 +163,7 @@ export default function ClearSpec() {
     setChangeLog([]);
     setReply("");
     setTab("brief");
+    setMobileTab("review");
     setLoading(false);
     window.scrollTo({ top: 0 });
   }
@@ -223,6 +226,14 @@ export default function ClearSpec() {
         ? `${out.log.length} point${out.log.length > 1 ? "s" : ""} updated from the reply`
         : "Nothing in the reply confirms an open point yet",
     );
+  }
+
+  // Mobile tab bar: jump to a part of the stacked page; Spec and Ask also pick the panel tab.
+  function goMobile(t: MobileTab) {
+    setMobileTab(t);
+    if (t === "spec") setTab("brief");
+    if (t === "ask") setTab("questions");
+    document.getElementById(t === "ask" ? "spec" : t)?.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
   async function doCopy(text: string, what: string) {
@@ -455,7 +466,7 @@ export default function ClearSpec() {
           )}
 
           <main className="workspace">
-            <div className="desk">
+            <div className="desk" id="review">
               <div className="desk-head">
                 <div>
                   <p className="eyebrow">The request, marked up</p>
@@ -550,7 +561,7 @@ export default function ClearSpec() {
                 </section>
               </div>
 
-              <section className="resolve" aria-label="Client reply">
+              <section className="resolve" id="reply" aria-label="Client reply">
                 <p className="eyebrow">Resolve</p>
                 <h2>The client replied?</h2>
                 <p className="muted small">
@@ -598,7 +609,7 @@ export default function ClearSpec() {
               {footer}
             </div>
 
-            <aside className="spec" aria-label="Brief, checklist and questions">
+            <aside className="spec" id="spec" aria-label="Brief, checklist and questions">
               <div className="tabs" role="tablist">
                 {(["brief", "checklist", "questions"] as Tab[]).map((t) => (
                   <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)} type="button">
@@ -768,6 +779,22 @@ export default function ClearSpec() {
               </div>
             </aside>
           </main>
+
+          <nav className="tabbar" aria-label="Sections">
+            {(
+              [
+                ["review", "✎", "Review"],
+                ["spec", "▤", "Spec"],
+                ["ask", "?", `Ask · ${questions.length}`],
+                ["reply", "↩", "Reply"],
+              ] as [MobileTab, string, string][]
+            ).map(([k, icon, label]) => (
+              <button key={k} type="button" className={mobileTab === k ? "on" : ""} aria-current={mobileTab === k ? "true" : undefined} onClick={() => goMobile(k)}>
+                <span aria-hidden="true">{icon}</span>
+                {label}
+              </button>
+            ))}
+          </nav>
         </>
       )}
 
