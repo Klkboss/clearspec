@@ -592,12 +592,15 @@ export default function ClearSpec() {
                     <ul>
                       {changeLog.map((c, i) => (
                         <li key={i}>
-                          <Tag label="confirmed" />
+                          <span>
+                            {c.beforeLabel && <><Tag label={c.beforeLabel} /> → </>}
+                            {c.kind === "open" ? <span className="tag tag-tbc">Still open</span> : <Tag label="confirmed" />}
+                          </span>
                           <span>
                             <button type="button" className="link" onClick={() => selectPoint(c.pointId)}>
                               {DIM[c.dimension].name}
                             </button>
-                            : {c.kind === "upgraded" ? <>{c.before} → <b>{c.after}</b></> : <>added <b>{c.after}</b></>}{" "}
+                            : {c.kind === "added" ? <>added <b>{c.after}</b></> : c.kind === "upgraded" ? <>{c.before} → <b>{c.after}</b></> : c.before}{" "}
                             <span className="muted">(client: “{c.replyQuote}”)</span>
                           </span>
                         </li>
