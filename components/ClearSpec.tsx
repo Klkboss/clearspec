@@ -32,7 +32,7 @@ const LABEL_TEXT: Record<Label, string> = { confirmed: "Confirmed", unclear: "Un
 const MARK_TITLE = {
   confirmed: "Confirmed: click to see the point",
   unclear: "Unclear: click to see why",
-  conflict: "Conflict: two wishes clash. Click to see the question",
+  conflict: "Conflict: two wishes clash; click to see the question",
 };
 
 function Tag({ label }: { label: Label | "tbc" | "conflict" }) {
@@ -459,7 +459,7 @@ export default function ClearSpec() {
               </button>
             </div>
             <p className="kbd-hint">
-              <kbd>J</kbd> / <kbd>K</kbd> to move · <kbd>C</kbd> confirm · <kbd>U</kbd> unclear · <kbd>Esc</kbd> clears
+              <kbd>J</kbd> / <kbd>K</kbd> move · <kbd>C</kbd> confirm · <kbd>U</kbd> mark unclear · <kbd>Esc</kbd> deselect
             </p>
           </div>
 
@@ -467,7 +467,7 @@ export default function ClearSpec() {
             <div className="card debug">
               <b>Discarded by the quote verifier</b>
               {result.discarded.length === 0 ? (
-                <p className="muted small">Nothing was discarded. Every AI proposal&apos;s quote was found in the request.</p>
+                <p className="muted small">Nothing was discarded: every proposed quote was found in the request.</p>
               ) : (
                 <ul>
                   {result.discarded.map((d, i) => (
@@ -632,7 +632,7 @@ export default function ClearSpec() {
               {footer}
             </div>
 
-            <aside className="spec" id="spec" aria-label="Brief, checklist and questions">
+            <aside className="spec" id="spec" aria-label="Spec, checklist and questions">
               <div className="tabs" role="tablist">
                 {(["brief", "checklist", "questions"] as Tab[]).map((t) => (
                   <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)} type="button">
@@ -647,6 +647,9 @@ export default function ClearSpec() {
                   <>
                     <h2 className="spec-title">Project spec · draft</h2>
                     <p className="muted small">Written by code from confirmed points only. Click any field to edit.</p>
+                    {ready === 0 && (
+                      <p className="tbc-box">Nothing in the request is confirmed yet. Send the questions, or add what the client told you in the review notes.</p>
+                    )}
                     <div className="brief">
                       {fields.map((f) => (
                         <div key={f.dimension} className="field">
@@ -728,7 +731,8 @@ export default function ClearSpec() {
                 {tab === "questions" && (
                   <>
                     <h2 className="spec-title">Questions for the client</h2>
-                    <p className="muted small">Ranked by what blocks the quote. P1 blocks scope or the estimate · P2 affects cost · P3 is preference.</p>
+                    <p className="muted small">Ranked by what blocks your estimate. P1 blocks scope or the estimate · P2 affects cost · P3 is a preference.</p>
+                    {questions.length === 0 && <p className="tbc-box">No open questions: nothing in the review is unclear or missing.</p>}
                     <ol className="qlist">
                       {questions.map((q, i) => {
                         const lead = points.find((p) => q.pointIds.includes(p.id));
@@ -794,7 +798,7 @@ export default function ClearSpec() {
                     </button>
                     {messageEdited && (
                       <button type="button" className="link" onClick={() => setMessageEdited(false)}>
-                        Regenerate
+                        Reset edits
                       </button>
                     )}
                   </>
@@ -945,7 +949,7 @@ function PointRow({
           >
             Edit
           </button>
-          <button className="small-btn" title="Delete" aria-label="Delete point" type="button" onClick={onRemove}>
+          <button className="small-btn" title="Dismiss" aria-label="Dismiss point" type="button" onClick={onRemove}>
             Dismiss
           </button>
         </div>
