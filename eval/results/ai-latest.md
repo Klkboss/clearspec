@@ -1,4 +1,4 @@
-# BriefReady evaluation
+# ClearSpec evaluation
 
 Run: 2026-12-10T08:20:03.041Z · 20 requests · mode: AI + rules (gemma-4-26b-a4b-it), full-mode runs 20/20
 

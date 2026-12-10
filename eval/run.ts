@@ -83,7 +83,7 @@ async function main() {
   const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
 
   const summary = [
-    `# BriefReady evaluation`,
+    `# ClearSpec evaluation`,
     ``,
     `Run: ${new Date().toISOString()} · ${cases.length} requests · mode: ${cfg ? `AI + rules (${cfg.model}${cfg.reasoningEffort ? `, reasoning_effort=${cfg.reasoningEffort}` : ""}), full-mode runs ${fullModeRuns}/${cases.length}` : "rules-only"}`,
     ``,

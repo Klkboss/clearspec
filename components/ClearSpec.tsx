@@ -46,7 +46,7 @@ async function copy(text: string): Promise<boolean> {
   }
 }
 
-export default function BriefReady() {
+export default function ClearSpec() {
   const [input, setInput] = useState("");
   const [mask, setMask] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -246,7 +246,7 @@ export default function BriefReady() {
           <h1>
             Brief<span>Ready</span>
           </h1>
-          <p className="tagline">If the client didn&apos;t write it, BriefReady doesn&apos;t confirm it.</p>
+          <p className="tagline">If the client didn&apos;t write it, ClearSpec doesn&apos;t confirm it.</p>
         </div>
         {result && (
           <div className="meter" aria-label={`Readiness ${ready} of 12 dimensions confirmed`}>
@@ -614,7 +614,7 @@ export default function BriefReady() {
       )}
 
       <footer className="foot small muted">
-        BriefReady · Team 2611uday.chahal · The AI only proposes points; code checks every quote against your request,
+        ClearSpec · Team 2611uday.chahal · The AI only proposes points; code checks every quote against your request,
         and the brief is written from confirmed points only. Your request is not stored.
       </footer>
 

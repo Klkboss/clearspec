@@ -1,10 +1,10 @@
-# BriefReady: Round 2 submission
+# ClearSpec: Round 2 submission
 
 Team **2611uday.chahal**: Kushagra Chauhan ([Klkboss](https://github.com/Klkboss)), Uday Chahal ([uday2611](https://github.com/uday2611))
 
 - **Live app:** https://briefready-beryl.vercel.app (no login; click a sample to start)
-- **Repository:** https://github.com/Klkboss/briefready
-- **CI:** [![CI](https://github.com/Klkboss/briefready/actions/workflows/ci.yml/badge.svg)](https://github.com/Klkboss/briefready/actions/workflows/ci.yml)
+- **Repository:** https://github.com/Klkboss/clearspec
+- **CI:** [![CI](https://github.com/Klkboss/clearspec/actions/workflows/ci.yml/badge.svg)](https://github.com/Klkboss/clearspec/actions/workflows/ci.yml)
 
 ## 1. Architecture
 
@@ -106,7 +106,7 @@ On the full 20-case eval, `gemma-4-26b-a4b-it` ran in AI mode on 20/20 cases. `g
 
 | Improvement | Status | What's done | What's left |
 | --- | --- | --- | --- |
-| **I-1** Source-linked review and human override | **Done (behaviour); polish open** | Quote highlights; relabel, edit, delete, answer Missing points ("Confirmed by you"); two-way hover between points and spans; every brief line links to the points it came from; ↑/↓ and j/k keyboard navigation; the brief and export mark each fact's origin (request, client reply, you). | Visual polish, mobile layout and an accessibility pass: issues [#1](https://github.com/Klkboss/briefready/issues/1)–[#4](https://github.com/Klkboss/briefready/issues/4) (Uday). |
+| **I-1** Source-linked review and human override | **Done (behaviour); polish open** | Quote highlights; relabel, edit, delete, answer Missing points ("Confirmed by you"); two-way hover between points and spans; every brief line links to the points it came from; ↑/↓ and j/k keyboard navigation; the brief and export mark each fact's origin (request, client reply, you). | Visual polish, mobile layout and an accessibility pass: issues [#1](https://github.com/Klkboss/clearspec/issues/1)–[#4](https://github.com/Klkboss/clearspec/issues/4) (Uday). |
 | **I-2** Reliability layer | **Done** | 8 s AI deadline; plain-language AI errors; rules-only fallback on the server and in the browser; input guards (400/413/429); prompt-injection and oversized-input tests; eval harness with p95 and a CI gate; Playwright e2e; GitHub Actions. | Durable rate limiting (see limitations). |
 | **I-3** Resolve mode | **Partial: first version** | "Client replied?" box; same pipeline with quotes verified against the reply; Unclear/Missing points upgrade to Confirmed with a "From client reply" badge; new facts are added without duplicates; change log; brief, readiness and questions recompute; 7 unit tests and 1 e2e test. | Handle replies that *contradict* a confirmed fact; highlight reply quotes inside the reply; undo a reply; add the change log to the export. |
 
@@ -124,11 +124,11 @@ On the full 20-case eval, `gemma-4-26b-a4b-it` ran in AI mode on 20/20 cases. `g
 
 ## 6. Contributions
 
-From `git shortlog -sn` including the commit that adds this document (regenerate with `git shortlog -sn HEAD`):
+From `git shortlog -sn` as of the rename to ClearSpec (regenerate with `git shortlog -sn HEAD`):
 
 | Member | Role | Commits | Contributions |
 | --- | --- | --- | --- |
-| Kushagra Chauhan | AI pipeline, verification and evaluation | 10 | Repo setup; Adaption integration and model benchmark; merge-rule fix; AI deadline and error handling; e2e and CI; I-1 behaviour; I-3 Resolve mode; docs |
-| Uday Chahal | Product, frontend and UX | 0 so far | Owner of I-1 polish, mobile, accessibility and onboarding ([#1](https://github.com/Klkboss/briefready/issues/1)–[#4](https://github.com/Klkboss/briefready/issues/4)) |
+| Kushagra Chauhan | AI pipeline, verification and evaluation | 12 | Repo setup; Adaption integration and model benchmark; merge-rule fix; AI deadline and error handling; e2e and CI; I-1 behaviour; I-3 Resolve mode; docs |
+| Uday Chahal | Product, frontend and UX | 0 so far | Owner of I-1 polish, mobile, accessibility and onboarding ([#1](https://github.com/Klkboss/clearspec/issues/1)–[#4](https://github.com/Klkboss/clearspec/issues/4)) |
 
 **AI assistance:** Claude (Anthropic) was used as a coding assistant for much of this round's code. The team reviewed and tested the code and is responsible for it.

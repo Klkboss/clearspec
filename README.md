@@ -1,12 +1,14 @@
-# BriefReady
+# ClearSpec
 
-[![CI](https://github.com/Klkboss/briefready/actions/workflows/ci.yml/badge.svg)](https://github.com/Klkboss/briefready/actions/workflows/ci.yml) · **Live:** https://briefready-beryl.vercel.app
+[![CI](https://github.com/Klkboss/clearspec/actions/workflows/ci.yml/badge.svg)](https://github.com/Klkboss/clearspec/actions/workflows/ci.yml) · **Live:** https://briefready-beryl.vercel.app
 
 **Paste a vague project request. Get an honest, editable brief.**
 
-> If the client didn't write it, BriefReady doesn't confirm it.
+> If the client didn't write it, ClearSpec doesn't confirm it.
 
-Freelancers and small teams often get requests like *"Build a modern website quickly"*. BriefReady takes one pasted request and returns:
+Formerly BriefReady (name used in our Round 1 plan).
+
+Freelancers and small teams often get requests like *"Build a modern website quickly"*. ClearSpec takes one pasted request and returns:
 
 - every point labelled **Confirmed**, **Unclear** or **Missing**, with the client's exact words highlighted in the original
 - vague terms flagged (`modern`, `ASAP`, `flexible budget`, and Hinglish ones like `jaldi`, `accha sa`, `budget adjust ho jayega`)
