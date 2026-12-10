@@ -36,7 +36,7 @@ export async function analyze(input: string, opts: AnalyzeOptions = {}): Promise
       discarded = labelled.discarded;
       mode = "full";
     } catch (e) {
-      fallbackReason = `AI step unavailable (${(e as Error).message.slice(0, 120)}). Showing rules-only analysis.`;
+      fallbackReason = `AI step skipped: ${(e as Error).message.slice(0, 120)}. Showing the rules-only analysis (still fully verified).`;
     }
   }
 

@@ -115,18 +115,24 @@ async function callOnce(
       }),
     });
     if (!res.ok) {
-      const text = await res.text().catch(() => "");
-      const err = new Error(`LLM HTTP ${res.status}: ${text.slice(0, 200)}`) as Error & { status?: number };
+      // Plain-language reason for the UI; the provider's raw body is not shown to users.
+      const s = res.status;
+      const why =
+        s === 429 ? "the AI service is busy (rate limit reached)"
+        : s === 401 || s === 403 ? "the AI key was rejected"
+        : s >= 500 ? `the AI service had an error (HTTP ${s})`
+        : `the AI service rejected the request (HTTP ${s})`;
+      const err = new Error(why) as Error & { status?: number };
       err.status = res.status;
       throw err;
     }
     const data = (await res.json()) as { choices?: { message?: { content?: string } }[] };
     const content = data.choices?.[0]?.message?.content;
-    if (!content) throw new Error("Empty model reply");
+    if (!content) throw new Error("the AI returned an empty reply");
     return content;
   } catch (e) {
     if ((e as Error).name === "TimeoutError" || (e as Error).name === "AbortError") {
-      throw new Error(`timed out after ${Math.round(cfg.timeoutMs / 1000)} s`);
+      throw new Error(`the AI took longer than ${cfg.timeoutMs / 1000} s`);
     }
     throw e;
   }
@@ -156,6 +162,6 @@ export async function extractWithLlm(cfg: LlmConfig, request: string): Promise<C
     parsed = parseJsonLoose(await callOnce(cfg, request, "json_object", signal));
   }
   const out = LlmOutputSchema.safeParse(parsed);
-  if (!out.success) throw new Error("Model output did not match the schema");
+  if (!out.success) throw new Error("the AI reply did not match the expected format");
   return out.data.points.map((p) => ({ ...p, dimension: p.dimension as CandidatePoint["dimension"] }));
 }

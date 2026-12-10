@@ -20,6 +20,9 @@ import { SAMPLES } from "./samples";
 
 type Tab = "brief" | "checklist" | "questions";
 
+// The server gives the AI 8 s; this only catches a server or network that hangs.
+const SERVER_TIMEOUT_MS = 20_000;
+
 const LABEL_TEXT: Record<Label, string> = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
 
 function Tag({ label }: { label: Label | "tbc" }) {
@@ -93,24 +96,35 @@ export default function BriefReady() {
     const { text, count } = mask ? maskPII(raw) : { text: raw, count: 0 };
     setMaskedCount(count);
     let res: AnalysisResult;
+    // Reliability fallback: if the server can't answer, the same pipeline runs in the browser without the AI step.
+    const inBrowser = async (why: string) => {
+      const local = await analyze(text);
+      local.fallbackReason = `${why} Showing the rules-only analysis, run in your browser (still fully verified).`;
+      return local;
+    };
     try {
       const r = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
+        signal: AbortSignal.timeout(SERVER_TIMEOUT_MS),
       });
-      if (r.status === 400 || r.status === 413 || r.status === 429) {
+      if (r.status === 400 || r.status === 413) {
         const j = await r.json().catch(() => ({}));
         setError(j.error ?? "Request rejected.");
         setLoading(false);
         return;
       }
-      if (!r.ok) throw new Error(`Server error ${r.status}`);
-      res = await r.json();
+      if (r.status === 429) res = await inBrowser("You've sent a lot of requests this minute, so the AI step is paused for you.");
+      else if (!r.ok) throw new Error(`the server returned an error (HTTP ${r.status})`);
+      else res = await r.json();
     } catch (e) {
-      // Reliability fallback: the same pipeline runs in the browser without the AI step.
-      res = await analyze(text);
-      res.fallbackReason = `Server unreachable (${(e as Error).message}). Showing rules-only analysis run in your browser.`;
+      const name = (e as Error).name;
+      res = await inBrowser(
+        name === "TimeoutError"
+          ? `The server took longer than ${SERVER_TIMEOUT_MS / 1000} s.`
+          : `The server couldn't answer (${(e as Error).message}).`,
+      );
     }
     setResult(res);
     setPoints(res.points);
