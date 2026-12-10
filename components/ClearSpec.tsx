@@ -15,7 +15,7 @@ import {
   questionsMessage,
 } from "@/lib/compose/brief";
 import { maskPII } from "@/lib/pii";
-import { applyReply, type ChangeLogEntry } from "@/lib/compose/resolve";
+import { applyReply, changeCount, type ChangeLogEntry } from "@/lib/compose/resolve";
 import { segmentText } from "./highlight";
 import { SAMPLES } from "./samples";
 
@@ -76,6 +76,8 @@ export default function ClearSpec() {
   const [reply, setReply] = useState("");
   const [resolving, setResolving] = useState(false);
   const [changeLog, setChangeLog] = useState<ChangeLogEntry[]>([]);
+  // State from just before the last reply was applied; null hides the Undo button.
+  const [undo, setUndo] = useState<{ points: Point[]; overrides: typeof overrides; changeLog: ChangeLogEntry[] } | null>(null);
   const originalRef = useRef<HTMLDivElement>(null);
 
   // Everything downstream of the points is recomputed by code, never by the model.
@@ -161,6 +163,7 @@ export default function ClearSpec() {
     setMessageEdited(false);
     setActive(null);
     setChangeLog([]);
+    setUndo(null);
     setReply("");
     setTab("brief");
     setMobileTab("review");
@@ -218,14 +221,26 @@ export default function ClearSpec() {
     setResolving(false);
     if (!r) return;
     const out = applyReply(points, r);
+    const changed = changeCount(out.log);
+    // "open" entries are logged but change nothing, so they don't earn an Undo.
+    if (changed) setUndo({ points, overrides, changeLog });
     updatePoints(out.points);
     setChangeLog((l) => [...l, ...out.log]);
     setReply("");
     setToast(
-      out.log.length
-        ? `${out.log.length} point${out.log.length > 1 ? "s" : ""} updated from the reply`
+      changed
+        ? `${changed} point${changed > 1 ? "s" : ""} updated from the reply`
         : "Nothing in the reply confirms an open point yet",
     );
+  }
+
+  function undoReply() {
+    if (!undo) return;
+    setPoints(undo.points);
+    setOverrides(undo.overrides);
+    setChangeLog(undo.changeLog);
+    setUndo(null);
+    setToast("Reply undone");
   }
 
   // Mobile tab bar: jump to a part of the stacked page; Spec and Ask also pick the panel tab.
@@ -309,7 +324,7 @@ export default function ClearSpec() {
                 </div>
                 <div className="meter-label">
                   spec dimensions confirmed
-                  {changeLog.length > 0 && ` · +${changeLog.length} from the client's reply`}
+                  {changeCount(changeLog) > 0 && ` · +${changeCount(changeLog)} from the client's reply`}
                 </div>
               </div>
             </div>
@@ -580,6 +595,11 @@ export default function ClearSpec() {
                   <button className="accent" type="button" onClick={resolveReply} disabled={resolving}>
                     {resolving ? "Checking reply…" : "Apply reply"}
                   </button>
+                  {undo && (
+                    <button type="button" onClick={undoReply} disabled={resolving}>
+                      Undo
+                    </button>
+                  )}
                 </div>
                 {error && (
                   <p className="error" role="alert">
@@ -592,12 +612,15 @@ export default function ClearSpec() {
                     <ul>
                       {changeLog.map((c, i) => (
                         <li key={i}>
-                          <Tag label="confirmed" />
+                          <span>
+                            {c.beforeLabel && <><Tag label={c.beforeLabel} /> → </>}
+                            {c.kind === "open" ? <span className="tag tag-tbc">Still open</span> : <Tag label="confirmed" />}
+                          </span>
                           <span>
                             <button type="button" className="link" onClick={() => selectPoint(c.pointId)}>
                               {DIM[c.dimension].name}
                             </button>
-                            : {c.kind === "upgraded" ? <>{c.before} → <b>{c.after}</b></> : <>added <b>{c.after}</b></>}{" "}
+                            : {c.kind === "added" ? <>added <b>{c.after}</b></> : c.kind === "upgraded" ? <>{c.before} → <b>{c.after}</b></> : c.before}{" "}
                             <span className="muted">(client: “{c.replyQuote}”)</span>
                           </span>
                         </li>

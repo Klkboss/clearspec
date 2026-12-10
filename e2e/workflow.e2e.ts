@@ -166,20 +166,26 @@ test("I-3 Resolve mode: the client's reply upgrades open points and the brief an
   await expect(status(page)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("To be confirmed");
   const readinessBefore = Number(await page.locator(".meter-num").evaluate((e) => e.firstChild?.textContent));
+  const countsBefore = await page.locator(".counts").textContent();
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await expect(undo).toHaveCount(0);
 
-  // A vague reply changes nothing.
+  // A vague reply changes nothing, so there is nothing to undo.
   const box = page.getByRole("textbox", { name: "Client reply" });
   await box.fill("Sometime next month is fine, budget is flexible.");
   await page.getByRole("button", { name: "Apply reply" }).click();
   await expect(page.locator(".toast")).toHaveText("Nothing in the reply confirms an open point yet");
   await expect(page.locator(".tag-reply")).toHaveCount(0);
+  await expect(undo).toHaveCount(0);
 
   await box.fill("The deadline is 1 November 2027 and the budget is ₹40,000.");
   await page.getByRole("button", { name: "Apply reply" }).click();
   await expect(page.locator(".toast")).toHaveText("2 points updated from the reply");
   await expect(page.locator(".point .tag-reply")).toHaveCount(2);
   await expect(page.locator(".field .tag-reply")).toHaveCount(2); // brief says where each fact came from
-  await expect(page.locator(".changelog li")).toHaveCount(2);
+  await expect(page.locator(".changelog li")).toHaveCount(4); // 2 still open from the vague reply, then 2 upgraded
+  await expect(page.locator(".changelog li", { hasText: "Still open" })).toHaveCount(2);
+  await expect(page.locator(".meter-label")).toContainText("+2 from the client's reply");
   await expect(page.locator(".changelog")).toContainText("1 November 2027");
   await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("1 November 2027");
   await expect(page.getByRole("textbox", { name: "Budget", exact: true })).toHaveValue("₹40,000");
@@ -188,6 +194,21 @@ test("I-3 Resolve mode: the client's reply upgrades open points and the brief an
 
   await page.getByRole("tab", { name: /Questions/ }).click();
   await expect(page.locator(".qlist")).not.toContainText("Diwali");
+
+  // Undo puts everything back as it was before the reply.
+  await undo.click();
+  await expect(page.locator(".toast")).toHaveText("Reply undone");
+  await expect(undo).toHaveCount(0);
+  await expect(page.locator(".counts")).toHaveText(countsBefore!);
+  await expect(page.locator(".tag-reply")).toHaveCount(0);
+  // Only the earlier vague reply's entries remain: they were in the log before this reply.
+  await expect(page.locator(".changelog li")).toHaveCount(2);
+  await expect(page.locator(".changelog li", { hasText: "Still open" })).toHaveCount(2);
+  await expect(page.locator(".meter-num")).toContainText(String(readinessBefore));
+  await expect(page.locator(".qlist")).toContainText("Diwali");
+  await page.getByRole("tab", { name: "Spec" }).click();
+  await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("To be confirmed");
+  await expect(page.getByRole("textbox", { name: "Budget", exact: true })).toHaveValue("To be confirmed");
 });
 
 test("mobile tab bar jumps to the spec, the questions and the reply box", async ({ page, isMobile }) => {

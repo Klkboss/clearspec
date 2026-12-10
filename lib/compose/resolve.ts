@@ -1,16 +1,21 @@
-import type { AnalysisResult, DimensionId, Point } from "../types";
+import type { AnalysisResult, DimensionId, Label, Point } from "../types";
 import { valueOf } from "./brief";
 
 export interface ChangeLogEntry {
   pointId: string;
   dimension: DimensionId;
-  /** upgraded: an open (Unclear/Missing) point became Confirmed. added: a new confirmed fact. */
-  kind: "upgraded" | "added";
+  /** upgraded: an open (Unclear/Missing) point became Confirmed. added: a new confirmed fact. open: the reply answered vaguely, the point stays open. */
+  kind: "upgraded" | "added" | "open";
+  /** The point's label before the reply (none for added facts). */
+  beforeLabel?: Label;
   before?: string;
   after: string;
   /** Verified words from the client's reply. */
   replyQuote: string;
 }
+
+/** How many log entries changed the spec: "open" entries are logged but change nothing. */
+export const changeCount = (log: ChangeLogEntry[]) => log.filter((e) => e.kind !== "open").length;
 
 /**
  * Resolve mode (I-3). `reply` is the client's reply run through the same pipeline,
@@ -28,7 +33,7 @@ export function applyReply(points: Point[], reply: AnalysisResult): { points: Po
     if (r.label !== "confirmed" || !r.quote) continue;
     const open = next.find((p) => p.dimension === r.dimension && p.label !== "confirmed");
     if (open) {
-      log.push({ pointId: open.id, dimension: r.dimension, kind: "upgraded", before: open.claim, after: r.claim, replyQuote: r.quote.text });
+      log.push({ pointId: open.id, dimension: r.dimension, kind: "upgraded", beforeLabel: open.label, before: open.claim, after: r.claim, replyQuote: r.quote.text });
       Object.assign(open, {
         label: "confirmed",
         claim: r.claim,
@@ -55,6 +60,13 @@ export function applyReply(points: Point[], reply: AnalysisResult): { points: Po
       edited: false,
     });
     log.push({ pointId: id, dimension: r.dimension, kind: "added", after: r.claim, replyQuote: r.quote.text });
+  }
+  // Runs after the confirmed pass so a point this reply closes is not also logged as still open.
+  for (const r of reply.points) {
+    if (r.label === "confirmed" || !r.quote) continue;
+    const open = next.find((p) => p.dimension === r.dimension && p.label !== "confirmed");
+    if (!open || log.some((e) => e.pointId === open.id)) continue;
+    log.push({ pointId: open.id, dimension: r.dimension, kind: "open", beforeLabel: open.label, before: open.claim, after: r.claim, replyQuote: r.quote.text });
   }
   return { points: next, log };
 }
