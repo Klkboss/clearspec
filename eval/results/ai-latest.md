@@ -1,6 +1,6 @@
 # BriefReady evaluation
 
-Run: 2026-12-10T07:24:43.473Z · 20 requests · mode: AI + rules (gemma-4-26b-a4b-it), full-mode runs 20/20
+Run: 2026-12-10T08:20:03.041Z · 20 requests · mode: AI + rules (gemma-4-26b-a4b-it), full-mode runs 20/20
 
 | Metric | Result | Target |
 | --- | --- | --- |
@@ -8,7 +8,7 @@ Run: 2026-12-10T07:24:43.473Z · 20 requests · mode: AI + rules (gemma-4-26b-a4
 | Expected facts found as Confirmed | 100.0% (47/47) | ≥ 90% |
 | Vague-term recall | 100.0% (26/26) | ≥ 95% |
 | Missing-dimension precision / recall / F1 | 1.00 / 0.96 / 0.98 | F1 ≥ 0.85 |
-| Analysis time, mean / p95 / max | 1549 / 2461 / 2686 ms | p95 < 8 s |
+| Analysis time, mean / p95 / max | 1664 / 2886 / 2911 ms | p95 < 8 s |
 
 | # | Case | Mode | Readiness | Misses |
 | --- | --- | --- | --- | --- |
