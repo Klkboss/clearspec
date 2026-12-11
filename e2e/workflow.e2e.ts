@@ -141,6 +141,21 @@ test.describe("I-1 source-linked review", () => {
     await expect(page.locator(".original mark.hl-active")).toContainText("online ordering");
   });
 
+  test("a focused source link lights up its words softly; selecting outlines them", async ({ page }) => {
+    const link = page.locator(".prov-link", { hasText: "online ordering" });
+    const span = page.locator(".original mark", { hasText: "online ordering" });
+    const outline = () => span.evaluate((e) => getComputedStyle(e).outlineStyle);
+    await link.focus(); // keyboard path, so it also works when the spec is in another mobile tab
+    await expect(span).toHaveClass(/hl-hover/);
+    await expect(page.locator(".point-hover")).toContainText("online ordering");
+    expect(await outline()).toBe("none");
+    await link.blur();
+    await expect(span).not.toHaveClass(/hl-hover/);
+    await link.click();
+    await expect(span).toHaveClass(/hl-active/);
+    expect(await outline()).toBe("solid");
+  });
+
   test("arrow keys and j/k move through the points", async ({ page }) => {
     const first = page.locator(".point").first();
     await first.locator(".point-main").focus();

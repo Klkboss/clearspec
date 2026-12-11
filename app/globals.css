@@ -517,6 +517,12 @@ h1 span {
   font-size: 11px;
   color: var(--color-muted);
 }
+.kbd-hint kbd {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--color-ink-2);
+}
 .debug {
   margin: 12px 40px 0;
   font-size: 13px;
@@ -628,13 +634,14 @@ h1 span {
   text-decoration-color: var(--color-missing);
   color: var(--color-missing);
 }
+/* Hover is a soft tint; only the selected (active) point gets the blue outline. */
 .hl-hover {
+  background: var(--color-rule-2);
+}
+.hl-active {
   background: var(--color-rule-2);
   outline: 2px solid var(--color-blue);
   outline-offset: 1px;
-}
-.hl-active {
-  outline: 2px solid var(--color-blue);
   animation: pulse 0.8s ease-out 2;
 }
 /* Keyboard focus must stand out from the 2px hover/active outline above. */
@@ -721,11 +728,11 @@ h1 span {
   border-left-style: solid;
 }
 .point-hover {
-  box-shadow: 0 0 0 1px var(--color-blue);
+  background: var(--color-rule-2);
 }
+/* A ring, not border-color, so the label's left bar stays visible. */
 .point-active {
-  border-color: var(--color-blue);
-  box-shadow: 0 0 0 1px var(--color-blue);
+  box-shadow: 0 0 0 2px var(--color-blue);
 }
 .point-main {
   display: grid;

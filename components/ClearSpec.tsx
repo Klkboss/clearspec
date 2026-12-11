@@ -559,6 +559,8 @@ export default function ClearSpec() {
                             }}
                             onMouseEnter={() => setHover([p.id])}
                             onMouseLeave={() => setHover([])}
+                            onFocus={() => setHover([p.id])}
+                            onBlur={() => setHover([])}
                           >
                             <span aria-hidden="true">‸</span>
                             <span className="sr-only">Missing: </span> {DIM[p.dimension].briefField}
@@ -716,6 +718,8 @@ export default function ClearSpec() {
                                       onClick={() => selectPoint(p.id)}
                                       onMouseEnter={() => setHover([p.id])}
                                       onMouseLeave={() => setHover([])}
+                                      onFocus={() => setHover([p.id])}
+                                      onBlur={() => setHover([])}
                                     >
                                       {p.replyQuote ? `client reply “${p.replyQuote.text}”` : p.quote ? `“${p.quote.text}”` : "your answer"}
                                     </button>
