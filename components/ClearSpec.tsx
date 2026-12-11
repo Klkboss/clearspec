@@ -100,6 +100,11 @@ export default function ClearSpec() {
     if (!messageEdited) setMessage(questionsMessage(questions));
   }, [questions, messageEdited]);
 
+  // The button that started the analysis is gone, so move focus to the review's heading.
+  useEffect(() => {
+    if (result) document.querySelector<HTMLElement>(".desk-title")?.focus({ preventScroll: true });
+  }, [result]);
+
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(null), 1800);
@@ -311,7 +316,11 @@ export default function ClearSpec() {
         </div>
         {result ? (
           <>
-            <div className="meter" aria-label={`Readiness ${ready} of 12 dimensions confirmed`}>
+            <div
+              className="meter"
+              role="img"
+              aria-label={`Readiness: ${ready} of 12 spec dimensions confirmed, ${coverage.filter((c) => c === "unclear").length} unclear, ${coverage.filter((c) => c === "missing").length} missing${changeCount(changeLog) > 0 ? `; ${changeCount(changeLog)} from the client's reply` : ""}`}
+            >
               <div className="meter-num">
                 {ready}
                 <small>/12</small>
@@ -485,7 +494,9 @@ export default function ClearSpec() {
               <div className="desk-head">
                 <div>
                   <p className="eyebrow">The request, marked up</p>
-                  <h2 className="desk-title">{title}</h2>
+                  <h2 className="desk-title" tabIndex={-1}>
+                    {title}
+                  </h2>
                 </div>
                 <p className="counts">
                   <span className="tag tag-confirmed">{counts.confirmed} confirmed</span>{" "}
@@ -515,8 +526,13 @@ export default function ClearSpec() {
                           onBlur={() => setHover([])}
                           onClick={() => selectPoint(s.pointIds[0])}
                           title={MARK_TITLE[s.label]}
+                          role="button"
                           tabIndex={0}
-                          onKeyDown={(e) => e.key === "Enter" && selectPoint(s.pointIds[0])}
+                          onKeyDown={(e) => {
+                            if (e.key !== "Enter" && e.key !== " ") return;
+                            e.preventDefault();
+                            selectPoint(s.pointIds[0]);
+                          }}
                         >
                           {s.text}
                           <span className="sr-only"> ({s.label})</span>
@@ -584,7 +600,6 @@ export default function ClearSpec() {
                   and the spec and questions update.
                 </p>
                 <textarea
-                  id="reply"
                   aria-label="Client reply"
                   value={reply}
                   onChange={(e) => setReply(e.target.value)}
@@ -635,7 +650,12 @@ export default function ClearSpec() {
             <aside className="spec" id="spec" aria-label="Spec, checklist and questions">
               <div className="tabs" role="tablist">
                 {(["brief", "checklist", "questions"] as Tab[]).map((t) => (
-                  <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)} type="button">
+                  <button
+                    key={t}
+                    role="tab"
+                    aria-selected={tab === t}
+                    aria-label={t === "questions" ? `Questions, ${questions.length} open` : undefined}
+                    className={tab === t ? "tab on" : "tab"} onClick={() => setTab(t)} type="button">
                     {t === "brief" ? "Spec" : t === "checklist" ? "Checklist" : "Questions"}
                     {t === "questions" && <span className="tag tag-missing">{questions.length}</span>}
                   </button>
@@ -692,6 +712,7 @@ export default function ClearSpec() {
                                       type="button"
                                       className={`link prov-link ${hover.includes(p.id) ? "prov-hover" : ""}`}
                                       title={`Show the point: ${p.claim}`}
+                                      aria-label={`Source for ${f.field}: ${p.replyQuote ? `client reply, ${p.replyQuote.text}` : p.quote ? p.quote.text : "your answer"}`}
                                       onClick={() => selectPoint(p.id)}
                                       onMouseEnter={() => setHover([p.id])}
                                       onMouseLeave={() => setHover([])}
@@ -827,11 +848,7 @@ export default function ClearSpec() {
 
       {!result && footer}
 
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
+      <div role="status">{toast && <div className="toast">{toast}</div>}</div>
     </div>
   );
 }
@@ -875,7 +892,11 @@ function PointRow({
         onClick={onSelect}
         role={p.quote ? "button" : undefined}
         tabIndex={p.quote ? 0 : -1}
-        onKeyDown={(e) => e.key === "Enter" && onSelect()}
+        onKeyDown={(e) => {
+          if (e.target !== e.currentTarget || (e.key !== "Enter" && e.key !== " ")) return;
+          e.preventDefault();
+          onSelect();
+        }}
         onFocus={() => onHover(true)}
         onBlur={() => onHover(false)}
       >
@@ -933,14 +954,14 @@ function PointRow({
         </form>
       ) : (
         <div className="point-tools">
-          <select value={p.label} aria-label="Change label" onChange={(e) => onRelabel(e.target.value as "confirmed" | "unclear")}>
+          <select value={p.label} aria-label={`Change label: ${dim.briefField}`} onChange={(e) => onRelabel(e.target.value as "confirmed" | "unclear")}>
             <option value="confirmed">Confirmed</option>
             <option value="unclear">Unclear</option>
           </select>
           <button
             className="small-btn"
             title="Edit"
-            aria-label="Edit point"
+            aria-label={`Edit point: ${dim.briefField}`}
             type="button"
             onClick={() => {
               setDraft(p.claim);
@@ -949,7 +970,7 @@ function PointRow({
           >
             Edit
           </button>
-          <button className="small-btn" title="Dismiss" aria-label="Dismiss point" type="button" onClick={onRemove}>
+          <button className="small-btn" title="Dismiss" aria-label={`Dismiss point: ${dim.briefField}`} type="button" onClick={onRemove}>
             Dismiss
           </button>
         </div>
