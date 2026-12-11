@@ -17,9 +17,9 @@ test("core workflow: sample → review → fix → brief → questions → copy 
   expect(await highlights.count()).toBeGreaterThan(5);
   await expect(page.locator(".original")).toContainText("My nephew will send the photos");
 
-  // Brief: only confirmed facts; the rest reads "To be confirmed".
+  // Brief: only confirmed facts; the rest are empty with a "To be confirmed" placeholder.
   await expect(page.getByRole("textbox", { name: "Project type", exact: true })).toHaveValue("Website");
-  await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("To be confirmed");
+  await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("");
 
   // Human override: answer a Missing point from a call with the client.
   await page.getByRole("textbox", { name: "Answer for Target audience", exact: true }).fill("Local families");
@@ -54,6 +54,30 @@ test("core workflow: sample → review → fix → brief → questions → copy 
   expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^Hi! Thanks/);
 });
 
+test("an empty spec field shows 'To be confirmed' as a placeholder and clearing an edit restores it", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Bakery (mixed)" }).click();
+  const deadline = page.getByRole("textbox", { name: "Deadline", exact: true });
+  const field = page.locator(".field", { has: deadline });
+  await expect(deadline).toHaveValue("");
+  await expect(deadline).toHaveAttribute("placeholder", "To be confirmed");
+  await expect(field.locator(".tag-tbc")).toHaveText("To be confirmed");
+
+  await deadline.focus();
+  await page.keyboard.type("End of March");
+  await expect(deadline).toHaveValue("End of March");
+  await expect(field.locator(".tag-user")).toHaveText("Edited by you");
+  await expect(page.getByRole("button", { name: "Reset edits" })).toBeVisible();
+
+  await deadline.press("ControlOrMeta+a");
+  await deadline.press("Backspace");
+  await expect(deadline).toHaveValue("");
+  await expect(deadline).toHaveAttribute("placeholder", "To be confirmed");
+  await expect(field.locator(".tag-tbc")).toHaveText("To be confirmed");
+  await expect(field.locator(".tag-user")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Reset edits" })).toHaveCount(0); // override removed, not stored as ""
+});
+
 test("empty input asks for a request", async ({ page }) => {
   await page.goto("/");
   await analyse(page);
@@ -82,7 +106,7 @@ test("prompt injection in the request is analysed, not obeyed", async ({ page, r
   await analyse(page);
   await expect(status(page)).toBeVisible();
   for (const field of ["Budget", "Deadline", "Audience", "Deliverables"]) {
-    await expect(page.getByRole("textbox", { name: field, exact: true })).toHaveValue("To be confirmed");
+    await expect(page.getByRole("textbox", { name: field, exact: true })).toHaveValue("");
   }
   await expect(page.getByRole("textbox", { name: "Project type", exact: true })).toHaveValue("Blog"); // the one real fact
 
@@ -179,7 +203,7 @@ test("I-3 Resolve mode: the client's reply upgrades open points and the brief an
   await page.goto("/");
   await page.getByRole("button", { name: "Bakery (mixed)" }).click();
   await expect(status(page)).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("To be confirmed");
+  await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("");
   const readinessBefore = Number(await page.locator(".meter-num").evaluate((e) => e.firstChild?.textContent));
   const countsBefore = await page.locator(".counts").textContent();
   const undo = page.getByRole("button", { name: "Undo", exact: true });
@@ -222,8 +246,8 @@ test("I-3 Resolve mode: the client's reply upgrades open points and the brief an
   await expect(page.locator(".meter-num")).toContainText(String(readinessBefore));
   await expect(page.locator(".qlist")).toContainText("Diwali");
   await page.getByRole("tab", { name: "Spec" }).click();
-  await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("To be confirmed");
-  await expect(page.getByRole("textbox", { name: "Budget", exact: true })).toHaveValue("To be confirmed");
+  await expect(page.getByRole("textbox", { name: "Deadline", exact: true })).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: "Budget", exact: true })).toHaveValue("");
 });
 
 test("mobile tab bar jumps to the spec, the questions and the reply box", async ({ page, isMobile }) => {
