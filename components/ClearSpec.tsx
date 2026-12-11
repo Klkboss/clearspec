@@ -11,7 +11,6 @@ import {
   briefPlainText,
   composeBrief,
   composeChecklist,
-  fieldText,
   questionsMessage,
 } from "@/lib/compose/brief";
 import { maskPII } from "@/lib/pii";
@@ -692,14 +691,12 @@ export default function ClearSpec() {
                           <div className="field-val">
                             <textarea
                               className={`field-input ${!f.override && !f.values.length ? "is-tbc" : ""}`}
-                              value={fieldText(f)}
+                              value={f.override ?? f.values.join("; ")}
+                              placeholder={TBC}
                               rows={1}
-                              onFocus={(e) => {
-                                if (!f.override && !f.values.length) e.currentTarget.select();
-                              }}
                               onChange={(e) => {
                                 const v = e.target.value;
-                                setOverrides((o) => ({ ...o, [f.dimension]: v === TBC ? "" : v }));
+                                setOverrides(({ [f.dimension]: _, ...rest }) => (v.trim() ? { ...rest, [f.dimension]: v } : rest));
                               }}
                               aria-label={f.field}
                             />
