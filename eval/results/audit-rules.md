@@ -1,23 +1,23 @@
 # ClearSpec brief audit evaluation
 
-Run: 2026-12-15T16:28:05.816Z · set: audit (12 request + brief pairs, 79 labelled lines) · mode: rules-only
+Run: 2026-12-15T17:20:14.662Z · set: audit (17 request + brief pairs, 93 labelled lines) · mode: rules-only
 
 | Metric | Result | Target |
 | --- | --- | --- |
 | Supported/Contradicted lines without a verified request quote | 0 | 0 |
 | False Supported (gold Assumed/Contradicted marked Supported) | 0 | 0 |
-| Assumption catch rate (gold Assumed/Contradicted marked Assumed or Contradicted) | 100.0% (39/39) | ≥ 95% |
-| Contradiction recall | 90.9% (10/11) | — |
-| Supported recall | 72.5% (29/40) | — |
-| Evidence overlaps the gold quote (correct Supported/Contradicted lines) | 100.0% (39/39) | — |
-| Label accuracy | 84.8% (67/79) | — |
-| Audit time, mean / p95 / max | 40 / 252 / 252 ms | p95 < 15 s |
+| Assumption catch rate (gold Assumed/Contradicted marked Assumed or Contradicted) | 100.0% (46/46) | ≥ 95% |
+| Contradiction recall | 100.0% (14/14) | — |
+| Supported recall | 74.5% (35/47) | — |
+| Evidence overlaps the gold quote (correct Supported/Contradicted lines) | 100.0% (49/49) | — |
+| Label accuracy | 87.1% (81/93) | — |
+| Audit time, mean / p95 / max | 34 / 299 / 299 ms | p95 < 15 s |
 
 | Gold ↓ · predicted → | Supported | Assumed | Contradicted | Not labelled |
 | --- | --- | --- | --- | --- |
-| supported | 29 | 11 | 0 | 0 |
-| assumed | 0 | 28 | 0 | 0 |
-| contradicted | 0 | 1 | 10 | 0 |
+| supported | 35 | 12 | 0 | 0 |
+| assumed | 0 | 32 | 0 | 0 |
+| contradicted | 0 | 0 | 14 | 0 |
 
 | # | Case | Mode | S / A / C | Misses |
 | --- | --- | --- | --- | --- |
@@ -32,4 +32,9 @@ Run: 2026-12-15T16:28:05.816Z · set: audit (12 request + brief pairs, 79 labell
 | 9 | Vague request, brief makes everything concrete (catch rate) | rules-only | 1 / 5 / 0 | all passed |
 | 10 | Mobile app: late go-live contradicted, lakh vs Indian-grouped rupees, invented framework | rules-only | 4 / 3 / 1 | “Resident login and dues dashboard” supported→assumed |
 | 11 | Non-website job (BI dashboard), prose: tool contradicted, earlier date fine | rules-only | 2 / 2 / 1 | “Excel files, refreshed weekly” supported→assumed |
-| 12 | Hinglish request, agency notes: content ownership contradicted | rules-only | 2 / 4 / 0 | “Online fee payment via Razorpay” supported→assumed, “Content to be written by us” contradicted→assumed, “₹25,000” supported→assumed |
+| 12 | Hinglish request, agency notes: content ownership contradicted | rules-only | 2 / 3 / 1 | “Online fee payment via Razorpay” supported→assumed, “₹25,000” supported→assumed |
+| 13 | Ownership (English, table): client writes the text, brief gives it to the agency's copywriter | rules-only | 1 / 2 / 1 | all passed |
+| 14 | Ownership (Hinglish): request asks the provider to write content, brief puts it on the client | rules-only | 3 / 1 / 1 | all passed |
+| 15 | Ownership (English): the freelancer is to shoot the photos, brief says the client supplies them | rules-only | 0 / 3 / 1 | all passed |
+| 16 | Ownership agrees (English): client provides photos and descriptions on both sides, stays Supported | rules-only | 2 / 1 / 0 | all passed |
+| 17 | Ownership agrees (Hinglish): photos come from the client's brother on both sides, stays Supported | rules-only | 1 / 1 / 0 | “Photos will be sent by the client's brother” supported→assumed |
