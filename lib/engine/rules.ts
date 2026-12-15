@@ -305,3 +305,39 @@ export function findConflicts(text: string, existing: Point[]): Point[] {
   }
   return out;
 }
+
+/** Phrases that mean the client has not decided yet (English + Hinglish). */
+export const UNCERTAINTY = [
+  "not sure", "not sure yet", "maybe", "tbd", "to be decided", "will decide", "will let you know", "not decided",
+  "pata nahi", "dekhte hain", "baad mein batayenge", "abhi decide nahi",
+];
+const UNCERTAINTY_RE = phraseRegex(UNCERTAINTY);
+// Clause breaks; a comma between digits (₹50,000) is not one.
+const CLAUSE_BREAK_RE = /[.!?\n;:]|,(?!\d)|\s(?:but|and|lekin|par)\s/gi;
+
+/**
+ * Any point whose clause contains an uncertainty phrase becomes Unclear: "Deadline TBD, budget ₹50,000"
+ * hedges only the deadline. A hedge in a clause with no Confirmed fact ("Hosting, not sure yet") qualifies
+ * the clause before it in the same sentence. Runs on requests and client replies alike.
+ */
+export function markUncertain(text: string, points: Point[]): Point[] {
+  const hedges = findAll(UNCERTAINTY_RE, text);
+  if (!hedges.length) return points;
+  const breaks = findAll(CLAUSE_BREAK_RE, text);
+  const clauses = [0, ...breaks.map((b) => b.end)].map((start, i) => ({ start, end: breaks[i]?.start ?? text.length }));
+  const overlaps = (p: Point, c: { start: number; end: number }) => !!p.quote && p.quote.start < c.end && c.start < p.quote.end;
+  const hedged = new Map<number, string>(); // clause index → hedge text
+  for (const h of hedges) {
+    let i = clauses.findIndex((c) => h.start >= c.start && h.start < c.end);
+    const bare = i > 0 && !points.some((p) => p.label === "confirmed" && overlaps(p, clauses[i]));
+    if (bare && !/[.!?\n]/.test(breaks[i - 1].text)) i--; // never reach back across a sentence end
+    if (i >= 0 && !hedged.has(i)) hedged.set(i, h.text);
+  }
+  return points.map((p) => {
+    if (!p.quote || p.label === "missing") return p;
+    const i = [...hedged.keys()].find((k) => overlaps(p, clauses[k]));
+    if (i === undefined) return p;
+    const why = `The client wrote “${hedged.get(i)}”, so this is not decided yet.`;
+    return p.label === "confirmed" ? { ...p, label: "unclear", why } : { ...p, why: p.why ?? why };
+  });
+}

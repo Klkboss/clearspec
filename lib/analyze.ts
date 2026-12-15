@@ -1,5 +1,5 @@
 import type { AnalysisResult } from "./types";
-import { runRules, resetIds } from "./engine/rules";
+import { runRules, resetIds, markUncertain } from "./engine/rules";
 import { applyLabelRules, resetLabelIds, type CandidatePoint } from "./verify/labels";
 import { addMissing, mergePoints, rankQuestions, readiness } from "./compose/assemble";
 
@@ -40,7 +40,7 @@ export async function analyze(input: string, opts: AnalyzeOptions = {}): Promise
     }
   }
 
-  const points = addMissing(mergePoints(rulePoints, llmPoints)).sort(
+  const points = addMissing(markUncertain(original, mergePoints(rulePoints, llmPoints))).sort(
     (a, b) => a.dimension - b.dimension || (a.quote?.start ?? 1e9) - (b.quote?.start ?? 1e9),
   );
 
