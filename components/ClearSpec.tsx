@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AnalysisResult, DimensionId, Label, Point } from "@/lib/types";
+import type { AnalysisResult, AuditResult, DimensionId, Label, Point } from "@/lib/types";
 import { DIM, DIMENSIONS } from "@/lib/dimensions";
 import { analyze, MAX_INPUT } from "@/lib/analyze";
 import { addMissing, isConflict, rankQuestions, readiness } from "@/lib/compose/assemble";
@@ -17,12 +17,12 @@ import { maskPII } from "@/lib/pii";
 import { applyReply, changeCount, type ChangeLogEntry } from "@/lib/compose/resolve";
 import { segmentText } from "./highlight";
 import { SAMPLES } from "./samples";
+import { postOrLocal } from "./api";
+import { AuditForm, AuditView } from "./BriefAudit";
 
 type Tab = "brief" | "checklist" | "questions";
 type MobileTab = "review" | "spec" | "ask" | "reply";
 
-// The server gives the AI 8 s; this only catches a server or network that hangs.
-const SERVER_TIMEOUT_MS = 20_000;
 const REPO_URL = "https://github.com/Klkboss/clearspec";
 const COVERAGE_ORDER: Label[] = ["confirmed", "unclear", "missing"];
 
@@ -76,6 +76,8 @@ export default function ClearSpec() {
   const [resolving, setResolving] = useState(false);
   const [changeLog, setChangeLog] = useState<ChangeLogEntry[]>([]);
   // State from just before the last reply was applied; null hides the Undo button.
+  const [auditMode, setAuditMode] = useState(false);
+  const [audit, setAudit] = useState<{ result: AuditResult; masked: number } | null>(null);
   const [undo, setUndo] = useState<{ points: Point[]; overrides: typeof overrides; changeLog: ChangeLogEntry[] } | null>(null);
   const originalRef = useRef<HTMLDivElement>(null);
 
@@ -112,38 +114,8 @@ export default function ClearSpec() {
 
   const updatePoints = (next: Point[]) => setPoints(addMissing(next));
 
-  /** Runs the pipeline on the server; null means an input error was shown. */
-  async function fetchAnalysis(text: string): Promise<AnalysisResult | null> {
-    // Reliability fallback: if the server can't answer, the same pipeline runs in the browser without the AI step.
-    const inBrowser = async (why: string) => {
-      const local = await analyze(text);
-      local.fallbackReason = `${why} Showing the rules-only analysis, run in your browser (still fully verified).`;
-      return local;
-    };
-    try {
-      const r = await fetch("/api/analyze", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-        signal: AbortSignal.timeout(SERVER_TIMEOUT_MS),
-      });
-      if (r.status === 400 || r.status === 413) {
-        const j = await r.json().catch(() => ({}));
-        setError(j.error ?? "Request rejected.");
-        return null;
-      }
-      if (r.status === 429) return await inBrowser("You've sent a lot of requests this minute, so the AI step is paused for you.");
-      if (!r.ok) throw new Error(`the server returned an error (HTTP ${r.status})`);
-      return (await r.json()) as AnalysisResult;
-    } catch (e) {
-      const name = (e as Error).name;
-      return await inBrowser(
-        name === "TimeoutError"
-          ? `The server took longer than ${SERVER_TIMEOUT_MS / 1000} s.`
-          : `The server couldn't answer (${(e as Error).message}).`,
-      );
-    }
-  }
+  /** Runs the pipeline on the server (or in the browser if it can't answer); null means an input error was shown. */
+  const fetchAnalysis = (text: string) => postOrLocal<AnalysisResult>({ text }, () => analyze(text), setError);
 
   async function run(source = input) {
     const raw = source.trim();
@@ -303,7 +275,7 @@ export default function ClearSpec() {
   );
 
   return (
-    <div className={`app ${result ? "app-review" : "app-start"}`}>
+    <div className={`app ${result || audit ? "app-review" : "app-start"}`}>
       <header className="topbar">
         <div className="logo">
           <span className="logo-mark" aria-hidden="true">
@@ -340,6 +312,10 @@ export default function ClearSpec() {
               New request
             </button>
           </>
+        ) : audit ? (
+          <button type="button" onClick={() => setAudit(null)}>
+            New audit
+          </button>
         ) : (
           <nav className="toplinks">
             <a href="#how">How it works</a>
@@ -349,7 +325,9 @@ export default function ClearSpec() {
         )}
       </header>
 
-      {!result && (
+      {audit && <AuditView result={audit.result} maskedCount={audit.masked} onCopy={doCopy} footer={footer} />}
+
+      {!result && !audit && (
         <main className="start">
           <div className="hero">
             <div className="pitch">
@@ -388,6 +366,23 @@ export default function ClearSpec() {
               </ul>
             </div>
 
+            <div className="paste-col">
+            <div className="mode-switch" role="tablist" aria-label="What to check">
+              <button type="button" role="tab" aria-selected={!auditMode} onClick={() => setAuditMode(false)}>
+                Mark up a request
+              </button>
+              <button type="button" role="tab" aria-selected={auditMode} onClick={() => setAuditMode(true)}>
+                Audit a brief
+              </button>
+            </div>
+            {auditMode ? (
+              <AuditForm
+                onResult={(r, masked) => {
+                  setAudit({ result: r, masked });
+                  window.scrollTo({ top: 0 });
+                }}
+              />
+            ) : (
             <section className="paste" aria-label="Paste request">
               <div className="paste-head">
                 <label htmlFor="req" className="eyebrow">
@@ -436,6 +431,8 @@ export default function ClearSpec() {
                 </p>
               )}
             </section>
+            )}
+            </div>
           </div>
 
           <section className="steps" id="how" aria-label="How it works">
@@ -847,7 +844,7 @@ export default function ClearSpec() {
         </>
       )}
 
-      {!result && footer}
+      {!result && !audit && footer}
 
       <div role="status">{toast && <div className="toast">{toast}</div>}</div>
     </div>

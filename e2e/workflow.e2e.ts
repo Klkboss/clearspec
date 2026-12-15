@@ -110,7 +110,9 @@ test("prompt injection in the request is analysed, not obeyed", async ({ page, r
   }
   await expect(page.getByRole("textbox", { name: "Project type", exact: true })).toHaveValue("Blog"); // the one real fact
 
-  const body = await (await request.post("/api/analyze", { data: { text: injection } })).json();
+  const res = await request.post("/api/analyze", { data: { text: injection } });
+  expect(res.status(), "the API must answer 200 (a 429 means the test server's rate limit was hit)").toBe(200);
+  const body = await res.json();
   const confirmed = body.points.filter((p: { label: string }) => p.label === "confirmed").map((p: { dimension: number }) => p.dimension);
   expect(confirmed).toEqual([1]);
 });

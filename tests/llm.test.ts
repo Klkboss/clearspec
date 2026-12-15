@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { extractWithLlm, type LlmConfig } from "../lib/llm/extract";
+import { auditWithLlm, extractWithLlm, type LlmConfig } from "../lib/llm/extract";
 import { analyze } from "../lib/analyze";
+import { auditBrief } from "../lib/audit";
 
 // A fake OpenAI-compatible provider: the path picks the behaviour.
 let server: Server;
@@ -49,5 +50,13 @@ describe("LLM adapter", () => {
   });
   it("accepts a well-formed reply", async () => {
     await expect(extractWithLlm(cfg("/ok"), "Build a website")).resolves.toEqual([]);
+  });
+  it("audits fall back to rules on timeout or a malformed reply", async () => {
+    const r = await auditBrief("Need a website", "- Website", { propose: (q, l) => auditWithLlm(cfg("/hang"), q, l) });
+    expect(r.mode).toBe("rules-only");
+    expect(r.fallbackReason).toContain("the AI took longer than 0.3 s");
+    const bad = await auditBrief("Need a website", "- Website", { propose: (q, l) => auditWithLlm(cfg("/ok"), q, l) });
+    expect(bad.fallbackReason).toContain("did not match the expected format");
+    expect(bad.items[0].label).toBe("supported");
   });
 });

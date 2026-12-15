@@ -1,6 +1,6 @@
 # ClearSpec evaluation
 
-Run: 2026-12-15T12:38:26.998Z · set: requests (24 requests) · mode: AI + rules (gemma-4-26b-a4b-it), full-mode runs 24/24
+Run: 2026-12-15T16:26:31.589Z · set: requests (24 requests) · mode: AI + rules (gemma-4-26b-a4b-it), full-mode runs 24/24
 
 | Metric | Result | Target |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Run: 2026-12-15T12:38:26.998Z · set: requests (24 requests) · mode: AI + rules
 | Missing precision (strict: Missing on a covered dimension is a false positive) | 1.00 (55/55) | — |
 | Missing recall | 0.93 (55/59) | — |
 | Missing F1, lenient (Round 2 metric) | 0.96 | F1 ≥ 0.85 |
-| Analysis time, mean / p95 / max | 1469 / 2110 / 2143 ms | p95 < 8 s |
+| Analysis time, mean / p95 / max | 1498 / 2283 / 2478 ms | p95 < 8 s |
 
 | # | Case | Mode | Readiness | Misses |
 | --- | --- | --- | --- | --- |

@@ -1214,3 +1214,78 @@ h1 span {
     font-size: 13px;
   }
 }
+
+/* ---------- brief audit ---------- */
+.paste-col {
+  width: min(560px, 100%);
+  flex: none;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.paste-col .paste {
+  width: 100%;
+}
+.mode-switch {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  padding: 4px;
+  background: var(--color-rule-2);
+  border-radius: 11px;
+}
+.mode-switch button {
+  border: none;
+  background: none;
+  padding: 6px 14px;
+  border-radius: 8px;
+  color: var(--color-muted);
+}
+.mode-switch button[aria-selected="true"] {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  box-shadow: 0 1px 3px rgb(61 41 10 / 0.14);
+}
+.audit-form textarea {
+  min-height: 120px;
+  font-size: 17px;
+  line-height: 27px;
+  padding: 14px 16px;
+}
+.audit-brief {
+  font-size: 18px;
+  line-height: 34px;
+}
+.audit-request {
+  margin: 8px 0;
+  padding: 14px 16px;
+  background: var(--color-paper);
+  border-radius: 10px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 28px;
+}
+.audit-request .hl {
+  cursor: default;
+}
+.audit-h {
+  margin: 22px 0 8px;
+  font-size: 16px;
+}
+.assumptions {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  line-height: 21px;
+  color: var(--color-ink-2);
+}
+@media (max-width: 960px) {
+  .audit-brief {
+    font-size: 16px;
+    line-height: 30px;
+  }
+}

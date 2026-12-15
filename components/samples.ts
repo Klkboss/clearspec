@@ -13,3 +13,31 @@ export const SAMPLES: { label: string; text: string }[] = [
     text: "Landing page for our app launch on 15 March 2027. Hero section, 3 feature blocks, signup form connected to Mailchimp. We will provide all copy and screenshots. Budget ₹25,000. Two rounds of revisions included.",
   },
 ];
+
+/** Audit sample: the Bakery request and a ChatGPT-style brief that invents pages, a timeline and extras. */
+export const AUDIT_SAMPLE = {
+  label: "ChatGPT bakery brief",
+  request: SAMPLES[1].text,
+  brief: [
+    "# Project Brief: Sweet Crumbs Bakery Website",
+    "",
+    "## Overview",
+    "Sweet Crumbs Bakery needs a modern, premium website to showcase its products and take orders online.",
+    "",
+    "## Scope",
+    "- 5 pages: Home, About, Menu, Gallery, Contact",
+    "- Online ordering",
+    "- Cart, checkout and online payments",
+    "- Customer loyalty program",
+    "- Mobile-responsive design",
+    "",
+    "## Timeline",
+    "- Delivery in 2 weeks",
+    "",
+    "## Budget",
+    "- Flexible budget",
+    "",
+    "## Content",
+    "- Photos will be provided by the client's nephew",
+  ].join("\n"),
+};
