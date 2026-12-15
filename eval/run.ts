@@ -14,14 +14,16 @@
  *  - missing (lenient) F1: the Round 2 metric; false positive = Confirmed on an expected-Missing dimension
  *
  * Brief Audit sets (cases with a "brief", e.g. eval/audit.json) get their own metrics; see runAudit.
+ * Thread sets (cases with a "thread", e.g. eval/threads.json) too; see runThreads.
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { basename } from "node:path";
 import { parseArgs } from "node:util";
 import { analyze } from "../lib/analyze";
-import { auditWithLlm, extractWithLlm, llmConfigFromEnv } from "../lib/llm/extract";
+import { auditWithLlm, extractThreadWithLlm, extractWithLlm, llmConfigFromEnv } from "../lib/llm/extract";
 import { auditBrief } from "../lib/audit";
-import type { AuditLabel } from "../lib/types";
+import { analyzeInput } from "../lib/thread/analyze";
+import type { AnalysisResult, AuditLabel, Point } from "../lib/types";
 
 /** A gold fact or vague phrase and the dimension it sits on. Plain strings are unlabelled. */
 type Gold = string | { text: string; dimension: number };
@@ -42,7 +44,8 @@ if (!["rules", "ai", "both"].includes(args.mode!)) throw new Error(`--mode must 
 const setName = basename(args.file!, ".json");
 const raw = JSON.parse(readFileSync(args.file!, "utf8"));
 const isAudit = Array.isArray(raw) && raw.length > 0 && "brief" in raw[0];
-const cases: Case[] = isAudit ? [] : raw;
+const isThreads = Array.isArray(raw) && raw.length > 0 && "thread" in raw[0];
+const cases: Case[] = isAudit || isThreads ? [] : raw;
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const goldText = (g: Gold) => (typeof g === "string" ? g : g.text);
 
@@ -58,7 +61,7 @@ if (unlabelled.length) {
 }
 
 async function main() {
-  const runner = isAudit ? runAudit : run;
+  const runner = isAudit ? runAudit : isThreads ? runThreads : run;
   if (args.mode !== "ai") await runner("rules");
   if (args.mode !== "rules") {
     if (existsSync(".env.local")) process.loadEnvFile(".env.local");
@@ -277,6 +280,142 @@ async function runAudit(mode: "rules" | "ai", cfg?: Cfg) {
     falseSupported > 0 && "false Supported lines",
     caught / toCatch < 0.95 && "catch rate < 95%",
     p95 > 15000 && "p95 > 15 s",
+  ].filter(Boolean);
+  if (failed.length) {
+    console.error(`Eval targets missed: ${failed.join(", ")}`);
+    process.exitCode = 1;
+  }
+}
+
+/**
+ * Thread metrics. Gold labels (eval/threads.json) were written and committed before any thread code existed.
+ * A gold fact is located by its exact words (word-bounded) inside its gold message; a point "covers" it when the
+ * point's quote overlaps those words. Gated (must hold): no unsupported Confirmed point, no provider facts,
+ * every split right, every found fact attributed to its message, no false supersession. Recall-style numbers are reported.
+ *  - provenance: found facts with a covering point in the gold message, quote exact at its thread offsets and inside the message
+ *  - status: found facts whose covering point has the gold label (and the gold link: supersededBy / conflictWith / agreedIn)
+ *  - false supersession: a Superseded point that covers no gold superseded fact
+ *  - provider leak: a point from a message that is not the client's, other than an acknowledged proposal
+ */
+interface ThreadCase {
+  id: number;
+  tests: string;
+  thread: string;
+  toggle?: boolean;
+  client: string | null;
+  messages: { sender: string | null; time: string | null }[];
+  facts: { text: string; dimension: number; message: number; status: "confirmed" | "unclear" | "superseded"; supersededBy?: string; conflictWith?: string; agreedIn?: number }[];
+  notFacts: { text: string; message: number }[];
+}
+
+async function runThreads(mode: "rules" | "ai", cfg?: Cfg) {
+  const set: ThreadCase[] = raw;
+  let unsupported = 0, leaks = 0, splitOk = 0, factTotal = 0, found = 0, provOk = 0, statusOk = 0;
+  let supTotal = 0, supOk = 0, supPred = 0, falseSup = 0, hedgeTotal = 0, hedgeOk = 0, agreeTotal = 0, agreeOk = 0, notFactHits = 0;
+  const times: number[] = [];
+  let fullModeRuns = 0;
+  const rows: string[] = [];
+
+  for (const c of set) {
+    const r: AnalysisResult = await analyzeInput(c.thread, { plain: c.toggle, client: c.client }, cfg ? { proposeThread: (m) => extractThreadWithLlm(cfg, m) } : {});
+    times.push(r.elapsedMs);
+    if (r.mode === "full") fullModeRuns++;
+    const misses: string[] = [];
+    const msgs = r.thread?.messages ?? [];
+    const pts = r.points.filter((p) => p.label !== "missing" && p.quote);
+
+    const split = msgs.map((m) => ({ sender: m.sender, time: m.time }));
+    if (JSON.stringify(split) === JSON.stringify(c.messages)) splitOk++;
+    else misses.push(`split: ${msgs.length}/${c.messages.length} messages`);
+
+    for (const p of r.points.filter((p) => p.label === "confirmed"))
+      if (!p.quote || r.original.slice(p.quote.start, p.quote.end) !== p.quote.text) unsupported++;
+    for (const p of pts) if (!msgs[p.message! - 1]?.fromClient && !p.agreedIn) leaks++;
+
+    // Word-bounded occurrences of a gold text, optionally only inside one message.
+    const spans = (text: string, n?: number) => {
+      const esc = text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const re = new RegExp(`(?<![\\p{L}\\p{N}])${esc}(?![\\p{L}\\p{N}])`, "gu");
+      const m = n ? msgs[n - 1] : undefined;
+      return [...c.thread.matchAll(re)].map((x) => ({ start: x.index!, end: x.index! + text.length })).filter((s) => !m || (s.start >= m.start && s.end <= m.end));
+    };
+    const covers = (p: Point, ss: { start: number; end: number }[]) => ss.some((s) => p.quote!.start < s.end && s.start < p.quote!.end);
+    const goldSpan = (text: string) => spans(text, c.facts.find((f) => f.text === text)?.message);
+
+    for (const f of c.facts) {
+      factTotal++;
+      const inMsg = pts.filter((p) => covers(p, spans(f.text, f.message)));
+      if (!pts.some((p) => covers(p, spans(f.text)))) {
+        misses.push(`not found: “${f.text}”`);
+      } else {
+        found++;
+        const m = msgs[f.message - 1];
+        const exact = inMsg.filter((p) => p.message === f.message && r.original.slice(p.quote!.start, p.quote!.end) === p.quote!.text && m && p.quote!.start >= m.start && p.quote!.end <= m.end);
+        if (exact.length) provOk++;
+        else misses.push(`wrong message: “${f.text}”`);
+        const byId = (id?: string) => pts.find((q) => q.id === id);
+        const linkedTo = (id: string | undefined, gold: string) => !!byId(id) && covers(byId(id)!, goldSpan(gold));
+        const linked = (p: Point) =>
+          p.label === f.status &&
+          (f.supersededBy ? linkedTo(p.supersededBy, f.supersededBy) : f.conflictWith ? linkedTo(p.conflictWith, f.conflictWith) : f.agreedIn ? p.agreedIn === f.agreedIn : true);
+        const ok = exact.some(linked);
+        if (ok) statusOk++;
+        else misses.push(`“${f.text}” ${f.status}→${[...new Set(inMsg.map((p) => p.label))].join("/") || "none"}`);
+        if (f.status === "superseded" && ok) supOk++;
+        if (f.conflictWith && ok) hedgeOk++;
+        if (f.agreedIn && ok) agreeOk++;
+      }
+      if (f.status === "superseded") supTotal++;
+      if (f.conflictWith) hedgeTotal++;
+      if (f.agreedIn) agreeTotal++;
+    }
+    const goldSup = c.facts.filter((f) => f.status === "superseded").map((f) => spans(f.text, f.message));
+    for (const p of pts.filter((p) => p.label === "superseded")) {
+      supPred++;
+      if (!goldSup.some((ss) => covers(p, ss))) {
+        falseSup++;
+        misses.push(`false superseded: “${p.quote!.text}”`);
+      }
+    }
+    for (const x of c.notFacts) if (pts.some((p) => !p.agreedIn && covers(p, spans(x.text, x.message)))) notFactHits++;
+    if (cfg && r.mode !== "full") misses.push(`AI fallback: ${r.fallbackReason}`);
+    rows.push(`| ${c.id} | ${c.tests} | ${r.mode} | ${msgs.length} | ${misses.length ? misses.join(", ") : "all passed"} |`);
+  }
+
+  const { mean, p95, max } = timing(times);
+  const summary = [
+    `# ClearSpec thread evaluation`,
+    ``,
+    `Run: ${new Date().toISOString()} · set: ${setName} (${set.length} threads, ${factTotal} gold facts) · mode: ${modeLine(cfg, fullModeRuns, set.length)}`,
+    ``,
+    `| Metric | Result | Target |`,
+    `| --- | --- | --- |`,
+    `| Unsupported Confirmed points | ${unsupported} | 0 |`,
+    `| Facts from provider messages that the client did not acknowledge | ${leaks} (gold “not facts” hit: ${notFactHits}) | 0 |`,
+    `| Threads split correctly (message count, senders, times) | ${pct(splitOk, set.length)} (${splitOk}/${set.length}) | 100% |`,
+    `| Provenance: found facts attributed to the right message, exact offsets | ${pct(provOk, found)} (${provOk}/${found}) | 100% |`,
+    `| False supersessions (Superseded on a fact the client did not replace) | ${falseSup} of ${supPred} | 0 |`,
+    `| Supersession recall (gold superseded facts marked Superseded, linked to the newer fact) | ${pct(supOk, supTotal)} (${supOk}/${supTotal}) | — |`,
+    `| Hedge recall (earlier value Unclear, linked to the later hedge) | ${pct(hedgeOk, hedgeTotal)} (${hedgeOk}/${hedgeTotal}) | — |`,
+    `| Acknowledged proposals found as Unclear, agreed in the right message | ${pct(agreeOk, agreeTotal)} (${agreeOk}/${agreeTotal}) | — |`,
+    `| Gold facts found (any label) | ${pct(found, factTotal)} (${found}/${factTotal}) | — |`,
+    `| Status accuracy (gold label and link) | ${pct(statusOk, factTotal)} (${statusOk}/${factTotal}) | — |`,
+    `| Thread analysis time, mean / p95 / max | ${mean.toFixed(0)} / ${p95} / ${max} ms | p95 < 20 s |`,
+    ``,
+    `| # | Case | Mode | Messages | Misses |`,
+    `| --- | --- | --- | --- | --- |`,
+    ...rows,
+    ``,
+  ].join("\n");
+  save(mode, summary);
+
+  const failed = [
+    unsupported > 0 && "unsupported Confirmed points",
+    leaks > 0 && "provider facts",
+    splitOk < set.length && "split errors",
+    provOk < found && "provenance errors",
+    falseSup > 0 && "false supersessions",
+    p95 > 20000 && "p95 > 20 s",
   ].filter(Boolean);
   if (failed.length) {
     console.error(`Eval targets missed: ${failed.join(", ")}`);

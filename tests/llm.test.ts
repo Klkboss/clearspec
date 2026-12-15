@@ -1,16 +1,21 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { auditWithLlm, extractWithLlm, type LlmConfig } from "../lib/llm/extract";
+import { auditWithLlm, extractThreadWithLlm, extractWithLlm, type LlmConfig } from "../lib/llm/extract";
 import { analyze } from "../lib/analyze";
 import { auditBrief } from "../lib/audit";
 
 // A fake OpenAI-compatible provider: the path picks the behaviour.
 let server: Server;
 let base = "";
+let limited = 0;
 beforeAll(async () => {
   server = createServer((req, res) => {
     if (req.url?.startsWith("/hang/")) return; // never answers
+    if (req.url?.startsWith("/busy-once/") && limited++ === 0) {
+      res.writeHead(429, { "Retry-After": "1" });
+      return res.end("{}");
+    }
     const status = Number(req.url?.split("/")[1]);
     if (status >= 400) {
       res.writeHead(status, { "Content-Type": "application/json" });
@@ -47,6 +52,13 @@ describe("LLM adapter", () => {
     expect(r.mode).toBe("rules-only");
     expect(r.fallbackReason).toContain(msg);
     expect(r.fallbackReason).not.toContain("provider detail");
+  });
+  it("a thread is one call; a 429 is retried once after Retry-After when the deadline allows", async () => {
+    const t0 = Date.now();
+    const msgs = [{ n: 1, sender: "Priya", time: "10:00", fromClient: true, text: "Need a website" }];
+    await expect(extractThreadWithLlm(cfg("/busy-once", 3000), msgs)).resolves.toEqual([]);
+    expect(limited).toBe(2);
+    expect(Date.now() - t0).toBeGreaterThanOrEqual(900);
   });
   it("accepts a well-formed reply", async () => {
     await expect(extractWithLlm(cfg("/ok"), "Build a website")).resolves.toEqual([]);

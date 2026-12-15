@@ -1,9 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AnalysisResult, AuditResult, DimensionId, Label, Point } from "@/lib/types";
+import type { AnalysisResult, AuditResult, DimensionId, Label, Message, Point, ThreadKind } from "@/lib/types";
 import { DIM, DIMENSIONS } from "@/lib/dimensions";
-import { analyze, MAX_INPUT } from "@/lib/analyze";
+import { MAX_INPUT } from "@/lib/analyze";
+import { analyzeInput, checkInput, defaultClient, MAX_THREAD, type ThreadOptions } from "@/lib/thread/analyze";
+import { splitThread } from "@/lib/thread/split";
 import { addMissing, isConflict, rankQuestions, readiness } from "@/lib/compose/assemble";
 import {
   TBC,
@@ -13,9 +15,10 @@ import {
   composeChecklist,
   questionsMessage,
 } from "@/lib/compose/brief";
-import { maskPII } from "@/lib/pii";
+import { maskNames, maskPII } from "@/lib/pii";
 import { applyReply, changeCount, type ChangeLogEntry } from "@/lib/compose/resolve";
-import { segmentText } from "./highlight";
+import { clipSegments, segmentText, type Segment } from "./highlight";
+import { readDocument } from "./upload";
 import { SAMPLES } from "./samples";
 import { postOrLocal } from "./api";
 import { AuditForm, AuditView } from "./BriefAudit";
@@ -26,12 +29,15 @@ type MobileTab = "review" | "spec" | "ask" | "reply";
 const REPO_URL = "https://github.com/Klkboss/clearspec";
 const COVERAGE_ORDER: Label[] = ["confirmed", "unclear", "missing"];
 
-const LABEL_TEXT: Record<Label, string> = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing" };
+const LABEL_TEXT: Record<Label, string> = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing", superseded: "Superseded" };
+const KIND_TEXT: Record<ThreadKind, string> = { whatsapp: "WhatsApp thread", email: "Email thread", plain: "Thread", document: "Document" };
+const isNamed = (k?: ThreadKind) => k === "whatsapp" || k === "email";
 
 const MARK_TITLE = {
   confirmed: "Confirmed: click to see the point",
   unclear: "Unclear: click to see why",
   conflict: "Conflict: two wishes clash; click to see the question",
+  superseded: "Superseded: a later message replaced this; click to see the point",
 };
 
 function Tag({ label }: { label: Label | "tbc" | "conflict" }) {
@@ -56,6 +62,11 @@ async function copy(text: string): Promise<boolean> {
 
 export default function ClearSpec() {
   const [input, setInput] = useState("");
+  // Thread input: blank-line threads need the toggle; the client is a sender the user can change; an uploaded file's name.
+  const [plain, setPlain] = useState(false);
+  const [client, setClient] = useState<string | null>(null);
+  const [docName, setDocName] = useState<string | null>(null);
+  const [reading, setReading] = useState(false);
   const [mask, setMask] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +98,10 @@ export default function ClearSpec() {
   const fields = useMemo(() => composeBrief(points, overrides), [points, overrides]);
   const checklist = useMemo(() => composeChecklist(points), [points]);
   const segments = useMemo(() => (result ? segmentText(result.original, points) : []), [result, points]);
+  const detected = useMemo(() => splitThread(input.trim(), { plain, document: docName ?? undefined }), [input, plain, docName]);
+  const senders = useMemo(() => [...new Set((detected?.messages ?? []).map((m) => m.sender).filter((x): x is string => !!x))], [detected]);
+  const chosenClient = isNamed(detected?.kind) ? (client && senders.includes(client) ? client : defaultClient(senders)) : null;
+  const inputLimit = detected ? MAX_THREAD : MAX_INPUT;
   // One meter cell per spec dimension, strongest state first (as in the design).
   const coverage = useMemo(
     () =>
@@ -115,7 +130,8 @@ export default function ClearSpec() {
   const updatePoints = (next: Point[]) => setPoints(addMissing(next));
 
   /** Runs the pipeline on the server (or in the browser if it can't answer); null means an input error was shown. */
-  const fetchAnalysis = (text: string) => postOrLocal<AnalysisResult>({ text }, () => analyze(text), setError);
+  const fetchAnalysis = (text: string, thread?: ThreadOptions) =>
+    postOrLocal<AnalysisResult>(thread ? { text, thread } : { text }, () => analyzeInput(text, thread), setError);
 
   async function run(source = input) {
     const raw = source.trim();
@@ -123,15 +139,23 @@ export default function ClearSpec() {
       setError("Paste a project request first.");
       return;
     }
-    if (raw.length > MAX_INPUT) {
-      setError(`That's ${raw.length.toLocaleString()} characters; the limit is ${MAX_INPUT.toLocaleString()}. Paste just the request itself, without the email thread or signature.`);
+    const topts: ThreadOptions = { plain, document: docName ?? undefined, client: chosenClient };
+    const split = splitThread(raw, topts);
+    if (!split && raw.length > MAX_INPUT) {
+      setError(
+        `That's ${raw.length.toLocaleString()} characters; the limit is ${MAX_INPUT.toLocaleString()} for a single request. For a longer email or WhatsApp thread, paste it with its headers, tick “This is a thread”, or upload the document.`,
+      );
       return;
     }
+    const inputError = checkInput(raw, topts);
+    if (inputError) return setError(inputError);
     setError(null);
     setLoading(true);
-    const { text, count } = mask ? maskPII(raw) : { text: raw, count: 0 };
-    setMaskedCount(count);
-    const res = await fetchAnalysis(text);
+    // Names are masked first (they are known exactly from the headers), then emails and phone numbers.
+    const names = mask && split && isNamed(split.kind) ? maskNames(raw, [...new Set(split.messages.map((m) => m.sender).filter((x): x is string => !!x))], topts.client ?? null) : null;
+    const { text, count } = mask ? maskPII(names?.text ?? raw) : { text: raw, count: 0 };
+    setMaskedCount(count + (names?.count ?? 0));
+    const res = await fetchAnalysis(text, split ? { ...topts, client: names ? names.client : topts.client } : undefined);
     if (!res) return setLoading(false);
     setResult(res);
     setPoints(res.points);
@@ -145,6 +169,20 @@ export default function ClearSpec() {
     setMobileTab("review");
     setLoading(false);
     window.scrollTo({ top: 0 });
+  }
+
+  async function onFile(file: File | undefined) {
+    if (!file) return;
+    setError(null);
+    setReading(true);
+    try {
+      setInput(await readDocument(file));
+      setDocName(file.name);
+    } catch (e) {
+      setError(`Couldn't read that file: ${(e as Error).message}`);
+    } finally {
+      setReading(false);
+    }
   }
 
   function selectPoint(id: string) {
@@ -242,7 +280,7 @@ export default function ClearSpec() {
   }
 
   const byLabel = (l: Label) => points.filter((p) => p.label === l);
-  const REVIEW_ORDER: Label[] = ["unclear", "confirmed", "missing"];
+  const REVIEW_ORDER: Label[] = ["unclear", "confirmed", "superseded", "missing"];
   const isHovered = (ids: string[]) => ids.some((id) => hover.includes(id));
 
   // ↑/↓ or j/k step through the points in the order they are shown; Esc clears.
@@ -265,7 +303,43 @@ export default function ClearSpec() {
     document.querySelector<HTMLElement>(`#pt-${CSS.escape(next.id)} .point-main`)?.focus({ preventScroll: true });
   }
 
-  const counts = { confirmed: byLabel("confirmed").length, unclear: byLabel("unclear").length, missing: byLabel("missing").length };
+  const counts = { confirmed: byLabel("confirmed").length, unclear: byLabel("unclear").length, missing: byLabel("missing").length, superseded: byLabel("superseded").length };
+  const msgOf = (n?: number): Message | undefined => (n ? result?.thread?.messages[n - 1] : undefined);
+  const fromLine = (m: Message, part?: number) => `message ${m.n}${part ? ` · part ${part}` : ""}${m.sender ? `, ${m.sender}` : ""}${m.time ? `, ${m.time}` : ""}`;
+  /** "From message 3, Priya, 10:15 AM", or for a proposal the client acknowledged, where it was made and agreed. */
+  const provenance = (p: Point) => {
+    const m = msgOf(p.message);
+    if (!m) return undefined;
+    return p.agreedIn ? `Proposed in ${fromLine(m, p.part)} · agreed in message ${p.agreedIn}: “${p.ackQuote?.text}”` : `From ${fromLine(m, p.part)}`;
+  };
+  const marks = (segs: Segment[]) =>
+    segs.map((s) =>
+      s.label ? (
+        <mark
+          key={s.start}
+          className={`hl hl-${s.label} ${s.pointIds.includes(active ?? "") ? "hl-active" : ""} ${isHovered(s.pointIds) ? "hl-hover" : ""}`}
+          data-pids={s.pointIds.join(" ")}
+          onMouseEnter={() => setHover(s.pointIds)}
+          onMouseLeave={() => setHover([])}
+          onFocus={() => setHover(s.pointIds)}
+          onBlur={() => setHover([])}
+          onClick={() => selectPoint(s.pointIds[0])}
+          title={MARK_TITLE[s.label]}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" && e.key !== " ") return;
+            e.preventDefault();
+            selectPoint(s.pointIds[0]);
+          }}
+        >
+          {s.text}
+          <span className="sr-only"> ({s.label})</span>
+        </mark>
+      ) : (
+        <span key={s.start}>{s.text}</span>
+      ),
+    );
   const title = fields.find((f) => f.dimension === 1)?.values[0] ?? "Client request";
   const footer = (
     <footer className="foot">
@@ -388,17 +462,58 @@ export default function ClearSpec() {
                 <label htmlFor="req" className="eyebrow">
                   The client&apos;s request
                 </label>
-                <span className={`count ${input.length > MAX_INPUT ? "over" : ""}`}>
-                  {input.length} / {MAX_INPUT}
+                <span className={`count ${input.length > inputLimit ? "over" : ""}`}>
+                  {input.length} / {inputLimit}
                 </span>
               </div>
               <textarea
                 id="req"
                 value={input}
-                onChange={(e) => setInput(e.target.value)}
-                placeholder={"Paste an email, WhatsApp message or Upwork brief…\ne.g. “Build a modern website quickly”"}
+                onChange={(e) => {
+                  setInput(e.target.value);
+                  if (!e.target.value) setDocName(null);
+                }}
+                placeholder={"Paste an email, WhatsApp message or Upwork brief, or a whole thread…\ne.g. “Build a modern website quickly”"}
                 rows={6}
               />
+              <div className="thread-opts">
+                <label className="chip upload">
+                  {reading ? "Reading file…" : "Upload PDF, DOCX or TXT"}
+                  <input
+                    type="file"
+                    className="sr-only"
+                    accept=".pdf,.docx,.txt"
+                    disabled={loading || reading}
+                    onChange={(e) => {
+                      onFile(e.target.files?.[0]);
+                      e.target.value = ""; // choosing the same file again still reads it
+                    }}
+                  />
+                </label>
+                <label className="switch">
+                  <input type="checkbox" role="switch" checked={plain} onChange={(e) => setPlain(e.target.checked)} />
+                  This is a thread (blank lines separate messages)
+                </label>
+              </div>
+              {detected && (
+                <p className="detected">
+                  {KIND_TEXT[detected.kind]} · {detected.messages.length} {detected.kind === "document" ? "parts" : "messages"}
+                  {docName && ` · from ${docName}`}
+                  {isNamed(detected.kind) && senders.length > 0 && (
+                    <>
+                      {" · "}
+                      <label>
+                        Client:{" "}
+                        <select value={chosenClient ?? ""} onChange={(e) => setClient(e.target.value)}>
+                          {senders.map((x) => (
+                            <option key={x}>{x}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </>
+                  )}
+                </p>
+              )}
               <div className="samples">
                 <span className="muted small">Try a sample:</span>
                 {SAMPLES.map((s) => (
@@ -498,44 +613,49 @@ export default function ClearSpec() {
                   <span className="tag tag-confirmed">{counts.confirmed} confirmed</span>{" "}
                   <span className="tag tag-unclear">{counts.unclear} unclear</span>{" "}
                   <span className="tag tag-missing">{counts.missing} missing</span>
+                  {counts.superseded > 0 && (
+                    <>
+                      {" "}
+                      <span className="tag tag-superseded">{counts.superseded} superseded</span>
+                    </>
+                  )}
                 </p>
               </div>
 
               <div className="desk-body">
                 <section className="doc" aria-label="Original request">
                   <div className="doc-meta">
-                    <span>Pasted request · {result.original.length} characters</span>
                     <span>
-                      {maskedCount} contact detail{maskedCount === 1 ? "" : "s"} masked
+                      {result.thread
+                        ? `${KIND_TEXT[result.thread.kind]} · ${result.thread.messages.length} ${result.thread.kind === "document" ? "parts" : "messages"}${result.thread.client ? ` · client: ${result.thread.client}` : ""}`
+                        : `Pasted request · ${result.original.length} characters`}
+                    </span>
+                    <span>
+                      {maskedCount} {result.thread ? "name or contact detail" : "contact detail"}
+                      {maskedCount === 1 ? "" : "s"} masked
                     </span>
                   </div>
                   <div className="original" ref={originalRef}>
-                    {segments.map((s, i) =>
-                      s.label ? (
-                        <mark
-                          key={i}
-                          className={`hl hl-${s.label} ${s.pointIds.includes(active ?? "") ? "hl-active" : ""} ${isHovered(s.pointIds) ? "hl-hover" : ""}`}
-                          data-pids={s.pointIds.join(" ")}
-                          onMouseEnter={() => setHover(s.pointIds)}
-                          onMouseLeave={() => setHover([])}
-                          onFocus={() => setHover(s.pointIds)}
-                          onBlur={() => setHover([])}
-                          onClick={() => selectPoint(s.pointIds[0])}
-                          title={MARK_TITLE[s.label]}
-                          role="button"
-                          tabIndex={0}
-                          onKeyDown={(e) => {
-                            if (e.key !== "Enter" && e.key !== " ") return;
-                            e.preventDefault();
-                            selectPoint(s.pointIds[0]);
-                          }}
-                        >
-                          {s.text}
-                          <span className="sr-only"> ({s.label})</span>
-                        </mark>
-                      ) : (
-                        <span key={i}>{s.text}</span>
-                      ),
+                    {result.thread ? (
+                      <ol className="timeline">
+                        {result.thread.messages.map((m) => (
+                          <li key={m.n} id={`msg-${m.n}`} className={m.fromClient ? "msg" : "msg msg-other"}>
+                            <p className="msg-head">
+                              <span className="msg-n">{m.n}</span>
+                              <span>
+                                {m.sender ?? (isNamed(result.thread!.kind) ? "Unknown sender (quoted)" : `Message ${m.n}`)}
+                                {m.time && ` · ${m.time}`}
+                              </span>
+                              {isNamed(result.thread!.kind) && (
+                                <span className={`tag ${m.fromClient ? "tag-confirmed" : "tag-tbc"}`}>{m.fromClient ? "Client" : "Not the client"}</span>
+                              )}
+                            </p>
+                            <div className="msg-body">{marks(clipSegments(segments, m.start, m.end))}</div>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      marks(segments)
                     )}
                   </div>
                   {counts.missing > 0 && (
@@ -567,7 +687,13 @@ export default function ClearSpec() {
                   )}
                   <p className="legend">
                     <span className="hl hl-confirmed">confirmed</span> <span className="hl hl-unclear">unclear</span>{" "}
-                    <span className="hl hl-conflict">conflict</span> <span className="caret-inline">‸ missing</span> · click a mark to
+                    <span className="hl hl-conflict">conflict</span>{" "}
+                    {result.thread && (
+                      <>
+                        <span className="hl hl-superseded">superseded</span>{" "}
+                      </>
+                    )}
+                    <span className="caret-inline">‸ missing</span> · click a mark to
                     jump to its note, or hover to see it
                   </p>
                 </section>
@@ -585,6 +711,9 @@ export default function ClearSpec() {
                       onEdit={(c) => editClaim(p.id, c)}
                       onRemove={() => remove(p.id)}
                       onAnswer={(a) => answerMissing(p.dimension, a)}
+                      prov={provenance(p)}
+                      replacedBy={p.supersededBy ? points.find((q) => q.id === p.supersededBy) : undefined}
+                      onJump={selectPoint}
                     />
                   ))}
                 </section>
@@ -716,6 +845,7 @@ export default function ClearSpec() {
                                       onBlur={() => setHover([])}
                                     >
                                       {p.replyQuote ? `client reply “${p.replyQuote.text}”` : p.quote ? `“${p.quote.text}”` : "your answer"}
+                                      {p.message && ` · message ${p.message}${p.part ? ` · part ${p.part}` : ""}`}
                                     </button>
                                   ))}
                               </div>
@@ -861,6 +991,9 @@ function PointRow({
   onEdit,
   onRemove,
   onAnswer,
+  prov,
+  replacedBy,
+  onJump,
 }: {
   p: Point;
   active: boolean;
@@ -871,6 +1004,11 @@ function PointRow({
   onEdit: (c: string) => void;
   onRemove: () => void;
   onAnswer: (a: string) => void;
+  /** Thread input: which message the point came from. */
+  prov?: string;
+  /** The newer point that superseded this one. */
+  replacedBy?: Point;
+  onJump: (id: string) => void;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(p.claim);
@@ -926,6 +1064,7 @@ function PointRow({
         )}
         {p.quote && <div className="point-quote">“{p.quote.text}”</div>}
         {p.replyQuote && <div className="point-quote">Client replied: “{p.replyQuote.text}”</div>}
+        {prov && <div className="point-prov">{prov}</div>}
         {p.why && <div className="point-why">{p.why}</div>}
         <div className="badges">
           {p.fromReply && <span className="tag tag-reply">From client reply</span>}
@@ -936,6 +1075,12 @@ function PointRow({
           </span>
         </div>
       </div>
+      {/* Outside .point-main: that area is itself a button, and buttons must not nest. */}
+      {replacedBy && (
+        <button type="button" className="link small replaced" onClick={() => onJump(replacedBy.id)}>
+          Replaced by message {replacedBy.message}: “{replacedBy.quote?.text}”
+        </button>
+      )}
       {p.label === "missing" ? (
         <form
           className="answer"
@@ -955,6 +1100,11 @@ function PointRow({
           <select value={p.label} aria-label={`Change label: ${dim.briefField}`} onChange={(e) => onRelabel(e.target.value as "confirmed" | "unclear")}>
             <option value="confirmed">Confirmed</option>
             <option value="unclear">Unclear</option>
+            {p.label === "superseded" && (
+              <option value="superseded" disabled>
+                Superseded
+              </option>
+            )}
           </select>
           <button
             className="small-btn"

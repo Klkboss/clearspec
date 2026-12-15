@@ -206,6 +206,11 @@ button.link {
   background: var(--color-rule-2);
   color: var(--color-muted);
 }
+.tag-superseded {
+  background: var(--color-rule-2);
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
 .tag-user,
 .tag-reply {
   background: var(--color-you-bg);
@@ -633,6 +638,14 @@ h1 span {
   text-decoration-thickness: 2px;
   text-decoration-color: var(--color-missing);
   color: var(--color-missing);
+}
+/* Superseded: struck through, not underlined, so it reads as history. */
+.hl-superseded {
+  text-decoration-line: line-through;
+  text-decoration-style: solid;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--color-muted);
+  color: var(--color-muted);
 }
 /* Hover is a soft tint; only the selected (active) point gets the blue outline. */
 .hl-hover {
@@ -1288,4 +1301,69 @@ h1 span {
     font-size: 16px;
     line-height: 30px;
   }
+}
+
+/* ---------- thread input ---------- */
+.thread-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.upload {
+  cursor: pointer;
+}
+.upload:focus-within {
+  outline: 3px solid var(--color-blue);
+  outline-offset: 2px;
+}
+.detected {
+  font-size: 13px;
+  color: var(--color-ink-2);
+}
+.detected select {
+  font: inherit;
+}
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 14px;
+}
+.msg {
+  border-left: 3px solid var(--color-confirmed);
+  padding-left: 14px;
+}
+.msg-other {
+  border-left-color: var(--color-rule);
+  color: var(--color-muted);
+}
+.msg-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 13px;
+  line-height: 20px;
+  white-space: normal;
+}
+.msg-n {
+  font-family: var(--mono);
+  font-weight: 600;
+}
+.point-prov {
+  font-size: 12.5px;
+  line-height: 18px;
+  color: var(--color-ink-2);
+}
+.point-superseded .point-claim,
+.point-superseded .point-quote {
+  text-decoration: line-through;
+  color: var(--color-muted);
+}
+.replaced {
+  text-align: left;
 }

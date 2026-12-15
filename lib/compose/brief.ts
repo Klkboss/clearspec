@@ -33,7 +33,7 @@ export const valueOf = (claim: string) => {
 export function composeBrief(points: Point[], overrides: Partial<Record<DimensionId, string>> = {}): BriefField[] {
   return DIMENSIONS.map((d) => {
     const confirmed = points.filter((p) => p.dimension === d.id && p.label === "confirmed");
-    const open = points.filter((p) => p.dimension === d.id && p.label !== "confirmed");
+    const open = points.filter((p) => p.dimension === d.id && (p.label === "unclear" || p.label === "missing"));
     const values = [...new Set(confirmed.map((p) => valueOf(p.claim)))];
     const override = overrides[d.id];
     return {

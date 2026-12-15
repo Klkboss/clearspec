@@ -46,7 +46,11 @@ export function findAll(re: RegExp, text: string): Span[] {
       r.lastIndex++;
       continue;
     }
-    out.push({ start: m.index, end: m.index + m[0].length, text: m[0] });
+    // Trailing ", " or "." is not part of the value ("₹80,000, not …" quotes "₹80,000").
+    const lead = /^[\s,.;:]*/.exec(m[0])![0].length;
+    const tail = /[\s,.;:]*$/.exec(m[0])![0].length;
+    if (lead + tail >= m[0].length) out.push({ start: m.index, end: m.index + m[0].length, text: m[0] });
+    else out.push({ start: m.index + lead, end: m.index + m[0].length - tail, text: m[0].slice(lead, m[0].length - tail) });
   }
   return out;
 }

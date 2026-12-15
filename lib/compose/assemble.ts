@@ -72,7 +72,7 @@ export const MAX_QUESTIONS = 7;
  * within a priority, Unclear before Missing (the client already started answering it).
  */
 export function rankQuestions(points: Point[], max = MAX_QUESTIONS): Question[] {
-  const open = points.filter((p) => p.label !== "confirmed");
+  const open = points.filter((p) => p.label === "unclear" || p.label === "missing");
   const byDim = new Map<DimensionId, Point[]>();
   for (const p of open) {
     if (!byDim.has(p.dimension)) byDim.set(p.dimension, []);
