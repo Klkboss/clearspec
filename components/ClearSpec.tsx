@@ -297,7 +297,7 @@ export default function ClearSpec() {
   const title = fields.find((f) => f.dimension === 1)?.values[0] ?? "Client request";
   const footer = (
     <footer className="foot">
-      ClearSpec · Team 2611uday.chahal · The AI only proposes points; code checks every quote against your request, and the spec
+      ClearSpec · Team Nova · The AI only proposes points; code checks every quote against your request, and the spec
       is written from confirmed points only. Your request is not stored.
     </footer>
   );
