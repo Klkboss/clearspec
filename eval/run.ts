@@ -12,12 +12,16 @@
  *  - missing (strict) precision / recall: a Missing point on a dimension the request covers
  *    (any gold confirm/unclear entry sits on it) is a false positive
  *  - missing (lenient) F1: the Round 2 metric; false positive = Confirmed on an expected-Missing dimension
+ *
+ * Brief Audit sets (cases with a "brief", e.g. eval/audit.json) get their own metrics; see runAudit.
  */
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { basename } from "node:path";
 import { parseArgs } from "node:util";
 import { analyze } from "../lib/analyze";
-import { extractWithLlm, llmConfigFromEnv } from "../lib/llm/extract";
+import { auditWithLlm, extractWithLlm, llmConfigFromEnv } from "../lib/llm/extract";
+import { auditBrief } from "../lib/audit";
+import type { AuditLabel } from "../lib/types";
 
 /** A gold fact or vague phrase and the dimension it sits on. Plain strings are unlabelled. */
 type Gold = string | { text: string; dimension: number };
@@ -36,7 +40,9 @@ const { values: args } = parseArgs({
 });
 if (!["rules", "ai", "both"].includes(args.mode!)) throw new Error(`--mode must be rules, ai or both (got "${args.mode}")`);
 const setName = basename(args.file!, ".json");
-const cases: Case[] = JSON.parse(readFileSync(args.file!, "utf8"));
+const raw = JSON.parse(readFileSync(args.file!, "utf8"));
+const isAudit = Array.isArray(raw) && raw.length > 0 && "brief" in raw[0];
+const cases: Case[] = isAudit ? [] : raw;
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 const goldText = (g: Gold) => (typeof g === "string" ? g : g.text);
 
@@ -52,16 +58,32 @@ if (unlabelled.length) {
 }
 
 async function main() {
-  if (args.mode !== "ai") await run("rules");
+  const runner = isAudit ? runAudit : run;
+  if (args.mode !== "ai") await runner("rules");
   if (args.mode !== "rules") {
     if (existsSync(".env.local")) process.loadEnvFile(".env.local");
     const cfg = llmConfigFromEnv();
     if (!cfg) throw new Error("--mode ai needs an AI model configured (see .env.example).");
-    await run("ai", cfg);
+    await runner("ai", cfg);
   }
 }
 
-async function run(mode: "rules" | "ai", cfg?: NonNullable<ReturnType<typeof llmConfigFromEnv>>) {
+type Cfg = NonNullable<ReturnType<typeof llmConfigFromEnv>>;
+
+const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
+function timing(times: number[]) {
+  const sorted = [...times].sort((a, b) => a - b);
+  return { mean: times.reduce((a, b) => a + b, 0) / times.length, p95: sorted[Math.ceil(0.95 * sorted.length) - 1], max: sorted.at(-1)! };
+}
+function save(mode: string, summary: string) {
+  console.log(summary);
+  mkdirSync(new URL("./results/", import.meta.url), { recursive: true });
+  writeFileSync(new URL(`./results/${setName}-${mode}.md`, import.meta.url), summary);
+}
+const modeLine = (cfg: Cfg | undefined, full: number, n: number) =>
+  cfg ? `AI + rules (${cfg.model}${cfg.reasoningEffort ? `, reasoning_effort=${cfg.reasoningEffort}` : ""}), full-mode runs ${full}/${n}` : "rules-only";
+
+async function run(mode: "rules" | "ai", cfg?: Cfg) {
   let unsupported = 0;
   let confirmHit = 0, confirmTotal = 0;
   let vagueHit = 0, vagueTotal = 0;
@@ -118,15 +140,12 @@ async function run(mode: "rules" | "ai", cfg?: NonNullable<ReturnType<typeof llm
   const recall = tp / Math.max(1, tp + fn);
   const f1 = (2 * precision * recall) / Math.max(1e-9, precision + recall);
   const strictPrecision = tp / Math.max(1, tp + strictFp);
-  const sorted = [...times].sort((a, b) => a - b);
-  const mean = times.reduce((a, b) => a + b, 0) / times.length;
-  const p95 = sorted[Math.ceil(0.95 * sorted.length) - 1];
-  const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
+  const { mean, p95, max } = timing(times);
 
   const summary = [
     `# ClearSpec evaluation`,
     ``,
-    `Run: ${new Date().toISOString()} · set: ${setName} (${cases.length} requests) · mode: ${cfg ? `AI + rules (${cfg.model}${cfg.reasoningEffort ? `, reasoning_effort=${cfg.reasoningEffort}` : ""}), full-mode runs ${fullModeRuns}/${cases.length}` : "rules-only"}`,
+    `Run: ${new Date().toISOString()} · set: ${setName} (${cases.length} requests) · mode: ${modeLine(cfg, fullModeRuns, cases.length)}`,
     ``,
     `| Metric | Result | Target |`,
     `| --- | --- | --- |`,
@@ -136,7 +155,7 @@ async function run(mode: "rules" | "ai", cfg?: NonNullable<ReturnType<typeof llm
     `| Missing precision (strict: Missing on a covered dimension is a false positive) | ${strictPrecision.toFixed(2)} (${tp}/${tp + strictFp}) | — |`,
     `| Missing recall | ${recall.toFixed(2)} (${tp}/${tp + fn}) | — |`,
     `| Missing F1, lenient (Round 2 metric) | ${f1.toFixed(2)} | F1 ≥ 0.85 |`,
-    `| Analysis time, mean / p95 / max | ${mean.toFixed(0)} / ${p95} / ${sorted.at(-1)} ms | p95 < 8 s |`,
+    `| Analysis time, mean / p95 / max | ${mean.toFixed(0)} / ${p95} / ${max} ms | p95 < 8 s |`,
     ``,
     `| # | Case | Mode | Readiness | Misses |`,
     `| --- | --- | --- | --- | --- |`,
@@ -144,10 +163,7 @@ async function run(mode: "rules" | "ai", cfg?: NonNullable<ReturnType<typeof llm
     ``,
   ].join("\n");
 
-  console.log(summary);
-  mkdirSync(new URL("./results/", import.meta.url), { recursive: true });
-  const file = new URL(`./results/${setName}-${mode}.md`, import.meta.url);
-  writeFileSync(file, summary);
+  save(mode, summary);
 
   // CI gate: the firewall invariant and the quality targets.
   const failed = [
@@ -156,6 +172,111 @@ async function run(mode: "rules" | "ai", cfg?: NonNullable<ReturnType<typeof llm
     vagueHit / vagueTotal < 0.95 && "vague recall < 95%",
     f1 < 0.85 && "missing F1 < 0.85",
     p95 > 8000 && "p95 > 8 s",
+  ].filter(Boolean);
+  if (failed.length) {
+    console.error(`Eval targets missed: ${failed.join(", ")}`);
+    process.exitCode = 1;
+  }
+}
+
+/**
+ * Brief Audit metrics. Each gold line is found by a substring of the brief; gold labels were written before the first run.
+ *  - unverified: Supported/Contradicted lines (any line, gold or not) without a quote that is the exact request text at its offsets (must be 0)
+ *  - false Supported: gold Assumed/Contradicted lines marked Supported (must be 0): the failure that matters
+ *  - catch rate: gold Assumed/Contradicted lines marked Assumed or Contradicted
+ *  - evidence: correctly labelled Supported/Contradicted lines whose quotes overlap the gold evidence in the request
+ */
+interface AuditCase {
+  id: number;
+  tests: string;
+  request: string;
+  brief: string;
+  items: { match: string; label: AuditLabel; evidence?: string }[];
+}
+
+async function runAudit(mode: "rules" | "ai", cfg?: Cfg) {
+  const set: AuditCase[] = raw;
+  const LABELS = ["supported", "assumed", "contradicted", "none"] as const;
+  const confusion = Object.fromEntries(LABELS.slice(0, 3).map((g) => [g, Object.fromEntries(LABELS.map((p) => [p, 0]))])) as Record<AuditLabel, Record<string, number>>;
+  let unverified = 0, falseSupported = 0, caught = 0, toCatch = 0, contraHit = 0, contraTotal = 0, supHit = 0, supTotal = 0, evOk = 0, evTotal = 0, correct = 0, total = 0;
+  const times: number[] = [];
+  let fullModeRuns = 0;
+  const rows: string[] = [];
+
+  for (const c of set) {
+    const r = await auditBrief(c.request, c.brief, cfg ? { propose: (q, lines) => auditWithLlm(cfg, q, lines) } : {});
+    times.push(r.elapsedMs);
+    if (r.mode === "full") fullModeRuns++;
+    for (const it of r.items)
+      if ((it.label === "supported" || it.label === "contradicted") && (!it.quotes.length || it.quotes.some((q) => r.request.slice(q.start, q.end) !== q.text))) unverified++;
+
+    const misses: string[] = [];
+    for (const g of c.items) {
+      const ms = c.brief.indexOf(g.match);
+      if (ms < 0) throw new Error(`case ${c.id}: "${g.match}" is not in the brief`);
+      const it = r.items.find((i) => i.start < ms + g.match.length && ms < i.end);
+      const pred = it?.label ?? "none";
+      confusion[g.label][pred]++;
+      total++;
+      if (pred === g.label) correct++;
+      else misses.push(`“${g.match}” ${g.label}→${pred}`);
+      if (g.label === "supported") {
+        supTotal++;
+        if (pred === "supported") supHit++;
+      } else {
+        toCatch++;
+        if (pred === "assumed" || pred === "contradicted") caught++;
+        if (pred === "supported") falseSupported++;
+        if (g.label === "contradicted") {
+          contraTotal++;
+          if (pred === "contradicted") contraHit++;
+        }
+      }
+      if (g.evidence && pred === g.label) {
+        evTotal++;
+        const es = c.request.indexOf(g.evidence);
+        if (it!.quotes.some((q) => q.start < es + g.evidence!.length && es < q.end)) evOk++;
+        else misses.push(`“${g.match}” evidence`);
+      }
+    }
+    if (cfg && r.mode !== "full") misses.push(`AI fallback: ${r.fallbackReason}`);
+    const n = r.counts;
+    rows.push(`| ${c.id} | ${c.tests} | ${r.mode} | ${n.supported} / ${n.assumed} / ${n.contradicted} | ${misses.length ? misses.join(", ") : "all passed"} |`);
+  }
+
+  const { mean, p95, max } = timing(times);
+  const summary = [
+    `# ClearSpec brief audit evaluation`,
+    ``,
+    `Run: ${new Date().toISOString()} · set: ${setName} (${set.length} request + brief pairs, ${total} labelled lines) · mode: ${modeLine(cfg, fullModeRuns, set.length)}`,
+    ``,
+    `| Metric | Result | Target |`,
+    `| --- | --- | --- |`,
+    `| Supported/Contradicted lines without a verified request quote | ${unverified} | 0 |`,
+    `| False Supported (gold Assumed/Contradicted marked Supported) | ${falseSupported} | 0 |`,
+    `| Assumption catch rate (gold Assumed/Contradicted marked Assumed or Contradicted) | ${pct(caught, toCatch)} (${caught}/${toCatch}) | ≥ 95% |`,
+    `| Contradiction recall | ${pct(contraHit, contraTotal)} (${contraHit}/${contraTotal}) | — |`,
+    `| Supported recall | ${pct(supHit, supTotal)} (${supHit}/${supTotal}) | — |`,
+    `| Evidence overlaps the gold quote (correct Supported/Contradicted lines) | ${pct(evOk, evTotal)} (${evOk}/${evTotal}) | — |`,
+    `| Label accuracy | ${pct(correct, total)} (${correct}/${total}) | — |`,
+    `| Audit time, mean / p95 / max | ${mean.toFixed(0)} / ${p95} / ${max} ms | p95 < 15 s |`,
+    ``,
+    `| Gold ↓ · predicted → | Supported | Assumed | Contradicted | Not labelled |`,
+    `| --- | --- | --- | --- | --- |`,
+    ...(["supported", "assumed", "contradicted"] as AuditLabel[]).map((g) => `| ${g} | ${LABELS.map((p) => confusion[g][p]).join(" | ")} |`),
+    ``,
+    `| # | Case | Mode | S / A / C | Misses |`,
+    `| --- | --- | --- | --- | --- |`,
+    ...rows,
+    ``,
+  ].join("\n");
+  save(mode, summary);
+
+  const failed = [
+    unverified > 0 && "unverified Supported/Contradicted lines",
+    falseSupported > 0 && "false Supported lines",
+    caught / toCatch < 0.95 && "catch rate < 95%",
+    p95 > 15000 && "p95 > 15 s",
   ].filter(Boolean);
   if (failed.length) {
     console.error(`Eval targets missed: ${failed.join(", ")}`);

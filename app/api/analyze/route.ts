@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { analyze, MAX_INPUT } from "@/lib/analyze";
-import { extractWithLlm, llmConfigFromEnv } from "@/lib/llm/extract";
+import { auditBrief, MAX_BRIEF, MAX_ITEMS, splitBrief } from "@/lib/audit";
+import { auditWithLlm, extractWithLlm, llmConfigFromEnv } from "@/lib/llm/extract";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,6 +32,17 @@ export async function POST(req: Request) {
   }
 
   const cfg = llmConfigFromEnv();
+
+  // Brief Audit: { text: request, brief }.
+  const brief = (body as { brief?: unknown })?.brief;
+  if (brief !== undefined) {
+    if (typeof brief !== "string" || !brief.trim()) return NextResponse.json({ error: "Paste the brief you want to check." }, { status: 400 });
+    if (brief.length > MAX_BRIEF) return NextResponse.json({ error: `Briefs are limited to ${MAX_BRIEF} characters.` }, { status: 413 });
+    if (splitBrief(brief).length > MAX_ITEMS) return NextResponse.json({ error: `Briefs are limited to ${MAX_ITEMS} lines.` }, { status: 413 });
+    const result = await auditBrief(text, brief, cfg ? { propose: (r, lines) => auditWithLlm(cfg, r, lines) } : {});
+    return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });
+  }
+
   // The request text is never logged or stored.
   const result = await analyze(text, cfg ? { propose: (t) => extractWithLlm(cfg, t) } : {});
   return NextResponse.json(result, { headers: { "Cache-Control": "no-store" } });

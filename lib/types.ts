@@ -59,6 +59,37 @@ export interface DiscardedPoint {
   reason: string;
 }
 
+// ---- Brief Audit: a brief written by someone else, checked line by line against the request ----
+
+export type AuditLabel = "supported" | "assumed" | "contradicted";
+
+export interface AuditItem {
+  id: string;
+  /** Character offsets of the line's text in the BRIEF (list markers and table pipes excluded). */
+  start: number;
+  end: number;
+  text: string;
+  kind: "heading" | "bullet" | "row" | "sentence";
+  /** null for structure only: bare section titles ("## Timeline") and table header rows. */
+  label: AuditLabel | null;
+  /** Verified spans in the REQUEST: the support (Supported) or the conflicting statement (Contradicted). Empty for Assumed. */
+  quotes: Quote[];
+  why?: string;
+  source: "rules" | "llm";
+}
+
+export interface AuditResult {
+  request: string;
+  brief: string;
+  items: AuditItem[];
+  counts: Record<AuditLabel, number>;
+  mode: "full" | "rules-only";
+  fallbackReason?: string;
+  /** AI quotes rejected by the verifier. */
+  discarded: DiscardedPoint[];
+  elapsedMs: number;
+}
+
 export interface AnalysisResult {
   original: string;
   points: Point[];

@@ -21,6 +21,8 @@ jobs:
         run: npm test
       - name: Eval (rules-only, fails if a target is missed)
         run: npm run eval
+      - name: Brief Audit eval (rules-only, fails if a target is missed)
+        run: npm run eval -- --file eval/audit.json
       - name: Build
         run: npm run build
       - name: Install Playwright browser
