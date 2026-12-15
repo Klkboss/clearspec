@@ -2,7 +2,7 @@ import type { AuditItem, AuditLabel, AuditResult, DimensionId, DiscardedPoint, P
 import { analyze, MAX_INPUT } from "./analyze";
 import { runRules, UNCERTAINTY } from "./engine/rules";
 import { DATE_RE, MONEY_RE, dropOverlaps, findAll, phraseRegex, type Span } from "./engine/patterns";
-import { verifyQuote } from "./verify/verify";
+import { trimQuote, verifyQuote } from "./verify/verify";
 
 /**
  * Brief Audit: checks a brief written by someone else (a colleague, an agency template, ChatGPT)
@@ -566,7 +566,7 @@ export async function auditBrief(requestIn: string, briefIn: string, opts: Audit
     }
   }
   // After the merge, so it can overrule an AI Supported too.
-  items = items.map((it) => checkOwnership(request, it));
+  items = items.map((it) => checkOwnership(request, it)).map((it) => ({ ...it, quotes: it.quotes.map(trimQuote) }));
 
   const counts = { supported: 0, assumed: 0, contradicted: 0 };
   for (const it of items) if (it.label) counts[it.label]++;

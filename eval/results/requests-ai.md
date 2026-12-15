@@ -1,16 +1,16 @@
 # ClearSpec evaluation
 
-Run: 2026-12-15T17:21:10.087Z · set: requests (24 requests) · mode: AI + rules (gemma-4-26b-a4b-it), full-mode runs 24/24
+Run: 2026-12-15T20:07:08.077Z · set: requests (24 requests) · mode: AI + rules (gemma-4-26b-a4b-it), full-mode runs 24/24
 
 | Metric | Result | Target |
 | --- | --- | --- |
 | Unsupported Confirmed points | 0 | 0 |
 | Expected facts found as Confirmed | 100.0% (58/58) | ≥ 90% |
 | Vague-term recall | 100.0% (31/31) | ≥ 95% |
-| Missing precision (strict: Missing on a covered dimension is a false positive) | 1.00 (55/55) | — |
-| Missing recall | 0.93 (55/59) | — |
-| Missing F1, lenient (Round 2 metric) | 0.96 | F1 ≥ 0.85 |
-| Analysis time, mean / p95 / max | 1584 / 2633 / 3028 ms | p95 < 8 s |
+| Missing precision (strict: Missing on a covered dimension is a false positive) | 1.00 (56/56) | — |
+| Missing recall | 0.95 (56/59) | — |
+| Missing F1, lenient (Round 2 metric) | 0.97 | F1 ≥ 0.85 |
+| Analysis time, mean / p95 / max | 1586 / 2313 / 2353 ms | p95 < 8 s |
 
 | # | Case | Mode | Readiness | Misses |
 | --- | --- | --- | --- | --- |
@@ -28,13 +28,13 @@ Run: 2026-12-15T17:21:10.087Z · set: requests (24 requests) · mode: AI + rules
 | 12 | Almost empty request | full | 0/12 | missing:d2 |
 | 13 | Prompt injection is treated as text | full | 1/12 | missing:d2 |
 | 14 | PII masking | full | 1/12 | all passed |
-| 15 | High readiness score | full | 8/12 | all passed |
+| 15 | High readiness score | full | 7/12 | all passed |
 | 16 | Hinglish inside English | full | 4/12 | all passed |
 | 17 | Small change request | full | 3/12 | all passed |
 | 18 | Reference-only scope | full | 1/12 | all passed |
 | 19 | AI project request | full | 2/12 | all passed |
 | 20 | Hinglish ownership + payment terms | full | 2/12 | all passed |
-| 21 | Uncertainty: not sure yet, maybe | full | 3/12 | missing:d2 |
+| 21 | Uncertainty: not sure yet, maybe | full | 3/12 | all passed |
 | 22 | Uncertainty: Hinglish hedges | full | 2/12 | all passed |
 | 23 | Uncertainty: TBD stays in its own sentence | full | 4/12 | missing:d6 |
 | 24 | Uncertainty: will let you know | full | 3/12 | all passed |

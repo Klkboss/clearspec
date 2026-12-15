@@ -74,7 +74,7 @@ export function verifyQuote(original: string, claimed: string): VerifyResult {
     if (boundaryOk) {
       const start = map[idx];
       const end = map[idx + q.length - 1] + 1;
-      return { quote: { text: original.slice(start, end), start, end }, method: "exact", score: 1 };
+      return { quote: trimQuote({ text: original.slice(start, end), start, end }), method: "exact", score: 1 };
     }
   }
 
@@ -102,7 +102,18 @@ export function verifyQuote(original: string, claimed: string): VerifyResult {
   if (best.score >= FUZZY_THRESHOLD) {
     const start = map[best.s];
     const end = map[best.e - 1] + 1;
-    return { quote: { text: original.slice(start, end), start, end }, method: "fuzzy", score: best.score };
+    return { quote: trimQuote({ text: original.slice(start, end), start, end }), method: "fuzzy", score: best.score };
   }
   return { quote: null, method: "none", score: best.score };
+}
+
+/**
+ * Strips surrounding whitespace and , . ; : from a verified quote ("₹80,000, " → "₹80,000"); the offsets move
+ * with the text, so it still matches the original exactly. A quote that is only punctuation is left as it is.
+ */
+export function trimQuote(q: Quote): Quote {
+  const lead = /^[\s,.;:]*/.exec(q.text)![0].length;
+  const tail = /[\s,.;:]*$/.exec(q.text)![0].length;
+  if (lead + tail >= q.text.length) return q;
+  return { text: q.text.slice(lead, q.text.length - tail), start: q.start + lead, end: q.end - tail };
 }

@@ -1,6 +1,6 @@
 # ClearSpec brief audit evaluation
 
-Run: 2026-12-15T17:22:45.232Z · set: audit (17 request + brief pairs, 93 labelled lines) · mode: AI + rules (gemma-4-26b-a4b-it), full-mode runs 17/17
+Run: 2026-12-15T20:09:00.327Z · set: audit (17 request + brief pairs, 93 labelled lines) · mode: AI + rules (gemma-4-26b-a4b-it), full-mode runs 17/17
 
 | Metric | Result | Target |
 | --- | --- | --- |
@@ -11,7 +11,7 @@ Run: 2026-12-15T17:22:45.232Z · set: audit (17 request + brief pairs, 93 labell
 | Supported recall | 91.5% (43/47) | — |
 | Evidence overlaps the gold quote (correct Supported/Contradicted lines) | 100.0% (57/57) | — |
 | Label accuracy | 93.5% (87/93) | — |
-| Audit time, mean / p95 / max | 1603 / 6292 / 6292 ms | p95 < 15 s |
+| Audit time, mean / p95 / max | 1217 / 2801 / 2801 ms | p95 < 15 s |
 
 | Gold ↓ · predicted → | Supported | Assumed | Contradicted | Not labelled |
 | --- | --- | --- | --- | --- |

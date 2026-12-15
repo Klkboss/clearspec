@@ -27,11 +27,13 @@ export function applyReply(points: Point[], reply: AnalysisResult): { points: Po
   const next = points.map((p) => ({ ...p }));
   const log: ChangeLogEntry[] = [];
   let n = next.filter((p) => p.id.startsWith("cr-")).length;
+  // Superseded points are history, not open questions.
+  const isOpen = (p: Point) => p.label === "unclear" || p.label === "missing";
   const same = (a: string, b: string) => valueOf(a).trim().toLowerCase() === valueOf(b).trim().toLowerCase();
 
   for (const r of reply.points) {
     if (r.label !== "confirmed" || !r.quote) continue;
-    const open = next.find((p) => p.dimension === r.dimension && p.label !== "confirmed");
+    const open = next.find((p) => p.dimension === r.dimension && isOpen(p));
     if (open) {
       log.push({ pointId: open.id, dimension: r.dimension, kind: "upgraded", beforeLabel: open.label, before: open.claim, after: r.claim, replyQuote: r.quote.text });
       Object.assign(open, {
@@ -64,7 +66,7 @@ export function applyReply(points: Point[], reply: AnalysisResult): { points: Po
   // Runs after the confirmed pass so a point this reply closes is not also logged as still open.
   for (const r of reply.points) {
     if (r.label === "confirmed" || !r.quote) continue;
-    const open = next.find((p) => p.dimension === r.dimension && p.label !== "confirmed");
+    const open = next.find((p) => p.dimension === r.dimension && isOpen(p));
     if (!open || log.some((e) => e.pointId === open.id)) continue;
     log.push({ pointId: open.id, dimension: r.dimension, kind: "open", beforeLabel: open.label, before: open.claim, after: r.claim, replyQuote: r.quote.text });
   }

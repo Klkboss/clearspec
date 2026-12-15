@@ -7,8 +7,8 @@ export interface Segment {
   text: string;
   /** Points whose quote covers this segment. */
   pointIds: string[];
-  /** Strongest mark among covering points: conflict beats unclear beats confirmed. */
-  label?: "confirmed" | "unclear" | "conflict";
+  /** Strongest mark among covering points: conflict beats unclear beats confirmed beats superseded. */
+  label?: "confirmed" | "unclear" | "conflict" | "superseded";
 }
 
 /**
@@ -37,8 +37,21 @@ export function segmentText(text: string, points: Point[]): Segment[] {
         ? "unclear"
         : covering.some((p) => p.label === "confirmed")
           ? "confirmed"
-          : undefined;
+          : covering.some((p) => p.label === "superseded")
+            ? "superseded"
+            : undefined;
     segs.push({ start, end, text: text.slice(start, end), pointIds: covering.map((p) => p.id), label });
   }
   return segs;
+}
+
+/** The segments inside [start, end), cut at its edges: one thread message's share of the marked-up text. */
+export function clipSegments(segs: Segment[], start: number, end: number): Segment[] {
+  return segs
+    .filter((s) => s.start < end && start < s.end)
+    .map((s) => {
+      const a = Math.max(s.start, start);
+      const b = Math.min(s.end, end);
+      return { ...s, start: a, end: b, text: s.text.slice(a - s.start, b - s.start) };
+    });
 }

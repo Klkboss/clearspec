@@ -2,6 +2,7 @@ import type { AnalysisResult } from "./types";
 import { runRules, resetIds, markUncertain } from "./engine/rules";
 import { applyLabelRules, resetLabelIds, type CandidatePoint } from "./verify/labels";
 import { addMissing, mergePoints, rankQuestions, readiness } from "./compose/assemble";
+import { trimQuote } from "./verify/verify";
 
 export const MAX_INPUT = 4000;
 
@@ -40,7 +41,9 @@ export async function analyze(input: string, opts: AnalyzeOptions = {}): Promise
     }
   }
 
-  const points = addMissing(markUncertain(original, mergePoints(rulePoints, llmPoints))).sort(
+  const points = addMissing(markUncertain(original, mergePoints(rulePoints, llmPoints)))
+    .map((p) => (p.quote ? { ...p, quote: trimQuote(p.quote) } : p))
+    .sort(
     (a, b) => a.dimension - b.dimension || (a.quote?.start ?? 1e9) - (b.quote?.start ?? 1e9),
   );
 

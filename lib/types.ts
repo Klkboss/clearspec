@@ -3,7 +3,8 @@
 
 export type DimensionId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 
-export type Label = "confirmed" | "unclear" | "missing";
+/** superseded: a later message in a thread replaced this value (it stays visible, struck through). */
+export type Label = "confirmed" | "unclear" | "missing" | "superseded";
 
 export type PointSource = "rules" | "llm" | "user" | "reply";
 
@@ -40,6 +41,39 @@ export interface Point {
   fromReply?: boolean;
   /** Verified span in the client's REPLY text (not the original request). */
   replyQuote?: Quote;
+  /** Thread input: number of the message (1 = oldest) the quote sits in. The quote's offsets are in the whole thread. */
+  message?: number;
+  /** Thread input: a message over 4,000 characters is read in parts; this is the part (1-based) the quote is in. */
+  part?: number;
+  /** Thread input: id of the later point that replaced this one (label "superseded"). */
+  supersededBy?: string;
+  /** Thread input: the provider proposed this and the client acknowledged it in this message ("ok", "haan"). Always Unclear. */
+  agreedIn?: number;
+  /** The client's acknowledgement, in thread offsets. */
+  ackQuote?: Quote;
+}
+
+export type ThreadKind = "whatsapp" | "email" | "plain" | "document";
+
+export interface Message {
+  /** 1 = oldest. */
+  n: number;
+  /** Null when the format names no sender (plain threads, a headerless quote). */
+  sender: string | null;
+  /** The header's time or date as written, e.g. "10:15 AM"; null when there is none. */
+  time: string | null;
+  /** Only the client's messages are read as facts. */
+  fromClient: boolean;
+  /** Offsets of the message body in the thread. */
+  start: number;
+  end: number;
+}
+
+export interface ThreadInfo {
+  kind: ThreadKind;
+  messages: Message[];
+  /** The sender picked as the client; null for plain threads and documents, where every message is the client's. */
+  client: string | null;
 }
 
 export type Priority = 1 | 2 | 3;
@@ -102,4 +136,6 @@ export interface AnalysisResult {
   /** Candidate points rejected by the verifier (shown in debug view). */
   discarded: DiscardedPoint[];
   elapsedMs: number;
+  /** Set when the input was a thread or a long document split into parts. */
+  thread?: ThreadInfo;
 }

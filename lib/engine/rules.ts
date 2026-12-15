@@ -281,12 +281,13 @@ export function runRules(text: string): Point[] {
   return [...kept, ...conflicts];
 }
 
-export function findConflicts(text: string, existing: Point[]): Point[] {
+/** `accept` lets a thread keep only the clashes whose two sides sit in different messages. */
+export function findConflicts(text: string, existing: Point[], accept: (a: Span, b: Span) => boolean = () => true): Point[] {
   const out: Point[] = [];
   for (const pair of CONFLICT_PAIRS) {
     const a = findAll(phraseRegex(pair.a), text)[0];
     const b = findAll(phraseRegex(pair.b), text)[0];
-    if (!a || !b || (a.start < b.end && b.start < a.end)) continue;
+    if (!a || !b || (a.start < b.end && b.start < a.end) || !accept(a, b)) continue;
     const bPoint = existing.find((p) => p.quote && p.quote.start === b.start && p.quote.end === b.end);
     const id = nextId("c");
     out.push({
