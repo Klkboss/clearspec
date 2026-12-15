@@ -417,6 +417,78 @@ function checkLine(ctx: Ctx, line: BriefLine): Checked {
 }
 
 // ---------------------------------------------------------------------------
+// Ownership: who does the work. A quote can exist ("Content will come from our team") while the brief
+// gives the job to the other party ("Written by the agency"); the firewall alone can't see that.
+// ---------------------------------------------------------------------------
+
+type Party = "client" | "provider";
+/** Supplying or making something, or "by/from <party>": without one of these a line names no one responsible. */
+const WORK_RE =
+  /\b(?:writ(?:e|es|ten|ing)|wrote|creat(?:e|es|ed|ing)|provid(?:e|es|ed|ing)|suppl(?:y|ies|ied)|send(?:s|ing)?|sent|giv(?:e|es|en|ing)|gave|shar(?:e|es|ed|ing)|prepar(?:e|es|ed|ing)|shoot(?:s|ing)?|shot|handl(?:e|es|ed)|comes?\s+from|dega|degi|denge|dunga|dungi|bhej\w*|likh\w*|kheench\w*|khinch\w*)\b/i;
+const AGENT_RE = /\b(?:by|from)\s+(?:the\s+)?(?:our\s+|my\s+|your\s+)?(?:client|customer|us|me|you|agency|developer|freelancer|designer|team|side)\b|\b(?:taraf|side)\s+se\b/i;
+// "for us", "to me": who receives it, not who does it.
+const BENEFICIARY_RE = /\b(?:for|to|with)\s+(?:us|me)\b/gi;
+// The client's own people: "our designer", "my nephew", "client's son".
+const REQ_OWN_RE = /\b(?:our|my|hamara|hamare|hamari|humara|humare|humari|mera|mere|meri|apna|apne|apni)\s+(?:own\s+)?[\p{L}-]+/giu;
+const BRIEF_OWN_RE = /\b(?:the\s+)?client[’']s\s+[\p{L}-]+/giu;
+const REQ_CLIENT_RE =
+  /\b(?:we|us|our|ourselves|i|me|my|myself|client|customer|hum|humein|hamein|humne|hamne|hamara|hamare|hamari|humara|humare|humari|main|mai|mera|mere|meri|mujhe|apna|apne|apni)\b/i;
+const BRIEF_CLIENT_RE = /\b(?:client|clients|customer|customers)\b/i;
+const PROVIDER_NOUN_RE = /\b(?:agency|developers?|dev|freelancer|designers?|copywriter|photographer|vendor|contractor|studio)\b/i;
+const REQ_PROVIDER_RE = /\b(?:you|your|yours|yourself|aap|aapka|aapki|aapke|aapko|tum|tumhara)\b/i;
+// In the brief, "we" is whoever wrote it: the provider.
+const BRIEF_WE_RE = /\b(?:we|us|our|ours|ourselves|in-house|hum|hamari|humari|hamara|humara)\b/i;
+// Hindi drops the subject ("content bhej denge"), as does "will send photos": the speaker, the client.
+const DROPPED_RE = /\b(?:dega|degi|denge|dunga|dungi|bhej\w*)\b|\bwill\s+(?:send|provide|give|share|write|supply)\b/i;
+
+function partyOf(text: string, pov: "request" | "brief"): Party | null {
+  if (!WORK_RE.test(text) && !AGENT_RE.test(text)) return null;
+  const t = text.replace(BENEFICIARY_RE, " ");
+  const own = pov === "request" ? REQ_OWN_RE : BRIEF_OWN_RE;
+  const rest = t.replace(own, " ");
+  const client = rest !== t || (pov === "request" ? REQ_CLIENT_RE : BRIEF_CLIENT_RE).test(rest);
+  // A brief's "we" yields to a named client; "agency" next to "client" is a real clash, so unsure.
+  const provider = PROVIDER_NOUN_RE.test(rest) || (pov === "request" ? REQ_PROVIDER_RE.test(rest) : !client && BRIEF_WE_RE.test(rest));
+  if (client !== provider) return client ? "client" : "provider";
+  return !client && pov === "request" && DROPPED_RE.test(t) ? "client" : null;
+}
+
+const TOPIC_STOP = new Set("come comes coming website websites site store shop team side taraf chahiye liye abhi sirf paas hoga hogi karna karni karo dena wala wali".split(" "));
+/** What a text is about, minus parties, work verbs and the client's own people ("photos", "content"). */
+function topicsOf(text: string): Set<string> {
+  const t = text.replace(REQ_OWN_RE, " ").replace(BRIEF_OWN_RE, " ");
+  const isParty = (w: string) => [WORK_RE, REQ_CLIENT_RE, BRIEF_CLIENT_RE, PROVIDER_NOUN_RE, REQ_PROVIDER_RE, BRIEF_WE_RE].some((re) => re.test(w));
+  return new Set(
+    (t.toLowerCase().match(/\p{L}{4,}/gu) ?? []).filter((w) => (w === "content" || !STOP.has(w)) && !TOPIC_STOP.has(w) && !isParty(w)).map(stem),
+  );
+}
+
+/**
+ * Runs after the AI merge, in every mode. A Supported or Assumed line whose responsible party differs from the
+ * request's becomes Contradicted, quoting the request. The request clauses compared are the line's own quotes
+ * and every clause about nothing but the line's topics. Any doubt (no party, mixed parties, a hedge or a
+ * "not", a request clause that agrees) changes nothing.
+ */
+export function checkOwnership(request: string, item: AuditItem): AuditItem {
+  if ((item.label !== "supported" && item.label !== "assumed") || findAll(NEG_RE, item.text).length) return item;
+  const side = partyOf(item.text, "brief");
+  if (!side) return item;
+  const topics = topicsOf(item.text);
+  const related = clauses(request).filter((c) => {
+    const t = topicsOf(c.text);
+    return t.size > 0 && [...t].every((w) => topics.has(w));
+  });
+  const named = uniq([...item.quotes.map((q) => clauseAround(request, q)), ...related])
+    .filter((c) => !hedgeIn(c) && !negated(c))
+    .map((c) => ({ c, p: partyOf(c.text, "request") }))
+    .filter((x) => x.p);
+  if (!named.length || named.some((x) => x.p === side)) return item;
+  const q = named[0].c;
+  const who = (p: Party) => (p === "client" ? "the client" : "the agency");
+  return { ...item, label: "contradicted", quotes: [q], why: `The brief gives this to ${who(side)}, but the request says “${q.text}” (${who(named[0].p!)}).`, source: "rules" };
+}
+
+// ---------------------------------------------------------------------------
 // The audit
 // ---------------------------------------------------------------------------
 
@@ -493,6 +565,8 @@ export async function auditBrief(requestIn: string, briefIn: string, opts: Audit
       fallbackReason = `AI step skipped: ${(e as Error).message.slice(0, 120)}. Showing the rules-only audit (still fully verified).`;
     }
   }
+  // After the merge, so it can overrule an AI Supported too.
+  items = items.map((it) => checkOwnership(request, it));
 
   const counts = { supported: 0, assumed: 0, contradicted: 0 };
   for (const it of items) if (it.label) counts[it.label]++;

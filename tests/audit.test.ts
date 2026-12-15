@@ -146,6 +146,47 @@ describe("audit firewall (AI proposals)", () => {
   });
 });
 
+describe("ownership check", () => {
+  const TEAM = "Need a 3-page website. Content will come from our team.";
+  it("overrules an AI Supported whose quote names the opposite party", async () => {
+    const it = await lineOf(TEAM, "| Item | Detail |\n|---|---|\n| Content | Written by the agency |", "agency", everyLine("supported", ["Content will come from our team"]));
+    expect(it.label).toBe("contradicted");
+    expect(it.source).toBe("rules");
+    expect(it.quotes[0].text).toBe("Content will come from our team");
+    expect(TEAM.slice(it.quotes[0].start, it.quotes[0].end)).toBe(it.quotes[0].text);
+  });
+  it("catches a Hinglish client 'hum denge' against an agency line without the AI, quoting the request", async () => {
+    const req = "Coaching website chahiye, 5 pages. Content hum denge. Budget 25 hazaar.";
+    const it = await lineOf(req, "- Content to be written by us (agency)", "Content");
+    expect(it.label).toBe("contradicted");
+    expect(it.quotes[0].text).toBe("Content hum denge");
+  });
+  it("catches the other direction: the request gives the job to the provider, the brief to the client", async () => {
+    const req = "Looking for a freelancer for our cafe menu. You'll also shoot the food photos.";
+    expect((await lineOf(req, "- Food photos supplied by the client", "Food photos")).label).toBe("contradicted");
+    expect((await lineOf("Content aap likh dena. Budget 20k.", "- Website content to be provided by the client", "Website")).label).toBe("contradicted");
+  });
+  it("keeps a line Supported when both sides name the client", async () => {
+    const it = await lineOf(BAKERY, "- Photos will be provided by the client's nephew", "nephew", everyLine("supported", ["My nephew will send the photos"]));
+    expect(it.label).toBe("supported");
+  });
+  it("reads 'we' as the client in the request and as the agency in the brief", async () => {
+    const req = "We will write the blog content ourselves.";
+    expect((await lineOf(req, "- Blog content written by our team", "Blog")).label).toBe("contradicted");
+    expect((await lineOf(req, "- Blog content written by the client", "Blog")).label).not.toBe("contradicted");
+  });
+  it("changes nothing when unsure: no work named, mixed parties, a hedge, or a 'not'", async () => {
+    const supported = everyLine("supported", ["We need it within 3 weeks"]);
+    expect((await lineOf("We need it within 3 weeks.", "- We will deliver within 3 weeks", "deliver", supported)).label).toBe("supported");
+    for (const [req, line] of [
+      ["Maybe we will write the content.", "- Content written by the agency"],
+      ["We won't write the content.", "- Content written by the agency"],
+      ["Our designer will send the logo to you.", "- Logo created by the agency, reviewed by the client"],
+    ])
+      expect((await lineOf(req, line, "agency")).label).toBe("assumed");
+  });
+});
+
 describe("assumptions list", () => {
   it("lists Contradicted and Assumed lines with their reasons, and nothing Supported", async () => {
     const r = await auditBrief("Need a website with 4 pages. Need it before Diwali.", "- 6 pages\n- Delivery in 2 weeks\n- Website");

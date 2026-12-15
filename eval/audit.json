@@ -173,5 +173,59 @@
       { "match": "₹25,000", "label": "supported", "evidence": "Budget 25 hazaar" },
       { "match": "Student login portal", "label": "assumed" }
     ]
+  },
+  {
+    "id": 13,
+    "tests": "Ownership (English, table): client writes the text, brief gives it to the agency's copywriter",
+    "request": "Need a website for my physiotherapy clinic in Pune, 4 pages. I will write all the page text myself. Patients book through Calendly.",
+    "brief": "| Item | Detail |\n|---|---|\n| Pages | 4 |\n| Page text | Written by our copywriter |\n| Booking | Calendly embed |\n| Blog | 2 posts a month |",
+    "items": [
+      { "match": "Pages | 4", "label": "supported", "evidence": "4 pages" },
+      { "match": "Written by our copywriter", "label": "contradicted", "evidence": "I will write all the page text myself" },
+      { "match": "2 posts a month", "label": "assumed" }
+    ]
+  },
+  {
+    "id": 14,
+    "tests": "Ownership (Hinglish): request asks the provider to write content, brief puts it on the client",
+    "request": "Hamare salon ke liye 3 page ki website chahiye. Content aap likh dena, hamare paas time nahi hai. Budget 20k.",
+    "brief": "Salon website plan\n- 3 pages\n- Website content to be provided by the client\n- Online booking with payments\n- Budget: ₹20,000",
+    "items": [
+      { "match": "- 3 pages", "label": "supported", "evidence": "3 page" },
+      { "match": "Website content to be provided by the client", "label": "contradicted", "evidence": "Content aap likh dena" },
+      { "match": "Online booking with payments", "label": "assumed" },
+      { "match": "₹20,000", "label": "supported", "evidence": "Budget 20k" }
+    ]
+  },
+  {
+    "id": 15,
+    "tests": "Ownership (English): the freelancer is to shoot the photos, brief says the client supplies them",
+    "request": "Looking for a freelancer to redo the menu cards for our cafe. You'll also shoot the food photos. Two designs to pick from.",
+    "brief": "Cafe menu redesign\n- 2 menu card designs\n- Food photos supplied by the client\n- Print-ready PDF files",
+    "items": [
+      { "match": "Food photos supplied by the client", "label": "contradicted", "evidence": "You'll also shoot the food photos" },
+      { "match": "Print-ready PDF files", "label": "assumed" }
+    ]
+  },
+  {
+    "id": 16,
+    "tests": "Ownership agrees (English): client provides photos and descriptions on both sides, stays Supported",
+    "request": "We will provide the product photos and descriptions. Need a Shopify store with 20 products.",
+    "brief": "- Shopify store with 20 products\n- Product photos and descriptions provided by the client\n- Custom domain setup",
+    "items": [
+      { "match": "Shopify store with 20 products", "label": "supported", "evidence": "Shopify store with 20 products" },
+      { "match": "Product photos and descriptions provided by the client", "label": "supported", "evidence": "We will provide the product photos and descriptions" },
+      { "match": "Custom domain setup", "label": "assumed" }
+    ]
+  },
+  {
+    "id": 17,
+    "tests": "Ownership agrees (Hinglish): photos come from the client's brother on both sides, stays Supported",
+    "request": "Mera bhai saari photos bhej dega. Gallery page mein 30 photos chahiye.",
+    "brief": "- Gallery with 30 photos\n- Photos will be sent by the client's brother",
+    "items": [
+      { "match": "Gallery with 30 photos", "label": "supported", "evidence": "Gallery page mein 30 photos" },
+      { "match": "Photos will be sent by the client's brother", "label": "supported", "evidence": "Mera bhai saari photos bhej dega" }
+    ]
   }
 ]
