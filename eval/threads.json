@@ -1,0 +1,320 @@
+[
+  {
+    "id": 1,
+    "format": "whatsapp",
+    "client": "Priya Sharma",
+    "thread": "[14/12/26, 9:58:10 PM] Priya Sharma: ‎Messages and calls are end-to-end encrypted. No one outside of this chat, not even WhatsApp, can read or listen to them.\n[14/12/26, 9:58:10 PM] Priya Sharma: Hi Rahul, I need a website for my yoga studio\n[14/12/26, 9:58:41 PM] Priya Sharma: 3 pages: home, classes and contact\n[14/12/26, 10:02:05 PM] Rahul: Sure! Any budget in mind?\n[14/12/26, 10:03:19 PM] Priya Sharma: Budget ₹30,000\n‎[14/12/26, 10:03:30 PM] Priya Sharma: ‎image omitted\n[15/12/26, 8:12:44 AM] Priya Sharma: Actually make it 5 pages, not 3. Add a blog and a pricing page\n[15/12/26, 8:13:02 AM] Rahul: Noted, 5 pages.",
+    "messages": [
+      { "sender": "Priya Sharma", "time": "9:58:10 PM" },
+      { "sender": "Priya Sharma", "time": "9:58:41 PM" },
+      { "sender": "Rahul", "time": "10:02:05 PM" },
+      { "sender": "Priya Sharma", "time": "10:03:19 PM" },
+      { "sender": "Priya Sharma", "time": "8:12:44 AM" },
+      { "sender": "Rahul", "time": "8:13:02 AM" }
+    ],
+    "facts": [
+      { "text": "website", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "3 pages", "dimension": 2, "message": 2, "status": "superseded", "supersededBy": "5 pages" },
+      { "text": "₹30,000", "dimension": 7, "message": 4, "status": "confirmed" },
+      { "text": "5 pages", "dimension": 2, "message": 5, "status": "confirmed" },
+      { "text": "blog", "dimension": 2, "message": 5, "status": "confirmed" },
+      { "text": "pricing page", "dimension": 2, "message": 5, "status": "confirmed" }
+    ],
+    "notFacts": [{ "text": "5 pages", "message": 6 }],
+    "tests": "Indian iOS export (dd/mm/yy, seconds, U+202F before AM/PM, U+200E marks); encryption notice and image omitted skipped; 'Actually … not 3' supersedes the page count; added pages do not supersede; provider echo is not a fact"
+  },
+  {
+    "id": 2,
+    "format": "whatsapp",
+    "client": "Daniel Ortiz",
+    "thread": "12/14/26, 7:00 PM - Messages and calls are end-to-end encrypted. No one outside of this chat, not even WhatsApp, can read or listen to them. Tap to learn more.\n12/14/26, 7:02 PM - Daniel Ortiz: Hey, we need a Shopify store for our coffee brand\n12/14/26, 7:02 PM - Daniel Ortiz: <Media omitted>\n12/14/26, 7:03 PM - Daniel Ortiz: Launch date is 20 January 2027\n12/14/26, 7:05 PM - You: Great, I can do that. Will you send product photos?\n12/14/26, 7:06 PM - Daniel Ortiz: This message was deleted\n12/14/26, 7:07 PM - Daniel Ortiz: Yes, I'll send all product photos and descriptions\n12/15/26, 9:30 AM - Daniel Ortiz: Hmm about the launch, maybe 15 February 2027, not sure yet",
+    "messages": [
+      { "sender": "Daniel Ortiz", "time": "7:02 PM" },
+      { "sender": "Daniel Ortiz", "time": "7:03 PM" },
+      { "sender": "You", "time": "7:05 PM" },
+      { "sender": "Daniel Ortiz", "time": "7:07 PM" },
+      { "sender": "Daniel Ortiz", "time": "9:30 AM" }
+    ],
+    "facts": [
+      { "text": "Shopify", "dimension": 9, "message": 1, "status": "confirmed" },
+      { "text": "20 January 2027", "dimension": 6, "message": 2, "status": "unclear", "conflictWith": "15 February 2027" },
+      { "text": "send all product photos and descriptions", "dimension": 4, "message": 4, "status": "confirmed" },
+      { "text": "15 February 2027", "dimension": 6, "message": 5, "status": "unclear" }
+    ],
+    "notFacts": [],
+    "tests": "Android export (mm/dd/yy, U+00A0 before PM); encryption notice, <Media omitted> and deleted message skipped; a later hedged date does not supersede, both become Unclear"
+  },
+  {
+    "id": 3,
+    "format": "whatsapp",
+    "client": "Meera Iyer",
+    "thread": "15/12/2026, 14:05 - Meera Iyer: Hi, I want a logo and business cards for my bakery\n15/12/2026, 14:09 - Arjun (Designer): I can do 3 logo concepts and 2 rounds of revisions for ₹15,000, delivered in 10 days\n15/12/2026, 14:20 - Meera Iyer: ok\n15/12/2026, 14:21 - Meera Iyer: Colours should be pastel pink and brown\n15/12/2026, 14:30 - Arjun (Designer): I'll also set up the Instagram profile",
+    "messages": [
+      { "sender": "Meera Iyer", "time": "14:05" },
+      { "sender": "Arjun (Designer)", "time": "14:09" },
+      { "sender": "Meera Iyer", "time": "14:20" },
+      { "sender": "Meera Iyer", "time": "14:21" },
+      { "sender": "Arjun (Designer)", "time": "14:30" }
+    ],
+    "facts": [
+      { "text": "logo", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "business cards", "dimension": 2, "message": 1, "status": "confirmed" },
+      { "text": "3 logo concepts", "dimension": 2, "message": 2, "status": "unclear", "agreedIn": 3 },
+      { "text": "2 rounds of revisions", "dimension": 12, "message": 2, "status": "unclear", "agreedIn": 3 },
+      { "text": "₹15,000", "dimension": 7, "message": 2, "status": "unclear", "agreedIn": 3 },
+      { "text": "in 10 days", "dimension": 6, "message": 2, "status": "unclear", "agreedIn": 3 },
+      { "text": "pastel pink and brown", "dimension": 5, "message": 4, "status": "confirmed" }
+    ],
+    "notFacts": [{ "text": "Instagram profile", "message": 5 }],
+    "tests": "24-hour time, 4-digit year, sender with parentheses; 'ok' acknowledges the provider's proposal (Unclear, agreed in chat); a later provider message with no acknowledgement gives no facts"
+  },
+  {
+    "id": 4,
+    "format": "whatsapp",
+    "client": "Kunal Bhai",
+    "thread": "[15/12/26, 18:40:12] Kunal Bhai: Bhai ek landing page chahiye apne gym ke liye\n[15/12/26, 18:41:30] Kunal Bhai: Members ka signup form hona chahiye\n[15/12/26, 18:45:02] Sameer: Main isse WordPress pe bana dunga, ₹12,000 lagenge aur 1 saal hosting included\n[15/12/26, 18:47:55] Kunal Bhai: theek hai 👍\n[15/12/26, 18:48:10] Sameer: Logo aap bhej dena\n[15/12/26, 18:50:00] Kunal Bhai: haan",
+    "messages": [
+      { "sender": "Kunal Bhai", "time": "18:40:12" },
+      { "sender": "Kunal Bhai", "time": "18:41:30" },
+      { "sender": "Sameer", "time": "18:45:02" },
+      { "sender": "Kunal Bhai", "time": "18:47:55" },
+      { "sender": "Sameer", "time": "18:48:10" },
+      { "sender": "Kunal Bhai", "time": "18:50:00" }
+    ],
+    "facts": [
+      { "text": "landing page", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "signup form", "dimension": 3, "message": 2, "status": "confirmed" },
+      { "text": "WordPress", "dimension": 9, "message": 3, "status": "unclear", "agreedIn": 4 },
+      { "text": "₹12,000", "dimension": 7, "message": 3, "status": "unclear", "agreedIn": 4 },
+      { "text": "1 saal hosting", "dimension": 10, "message": 3, "status": "unclear", "agreedIn": 4 },
+      { "text": "Logo aap bhej dena", "dimension": 4, "message": 5, "status": "unclear", "agreedIn": 6 }
+    ],
+    "notFacts": [],
+    "tests": "Hinglish; iOS 24-hour with seconds; 'theek hai 👍' and 'haan' are acknowledgements of the provider message right before them"
+  },
+  {
+    "id": 5,
+    "format": "whatsapp",
+    "client": "Sara Khan",
+    "thread": "[12/15/26, 11:02 AM] Sara Khan: Can you build an app for my clinic? Patients should book appointments\n[12/15/26, 11:10 AM] Vikram: Sure. I'd suggest Flutter so it runs on Android and iOS, around $2,500 and 6 weeks\n[12/15/26, 11:25 AM] Sara Khan: How long would the payments part take?\n[12/15/26, 11:31 AM] Vikram: Payments add about 1 week",
+    "messages": [
+      { "sender": "Sara Khan", "time": "11:02 AM" },
+      { "sender": "Vikram", "time": "11:10 AM" },
+      { "sender": "Sara Khan", "time": "11:25 AM" },
+      { "sender": "Vikram", "time": "11:31 AM" }
+    ],
+    "facts": [
+      { "text": "app", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "book appointments", "dimension": 3, "message": 1, "status": "confirmed" }
+    ],
+    "notFacts": [
+      { "text": "Flutter", "message": 2 },
+      { "text": "$2,500", "message": 2 },
+      { "text": "6 weeks", "message": 2 },
+      { "text": "1 week", "message": 4 }
+    ],
+    "tests": "mm/dd/yy bracket format with a plain space before AM; provider proposals with no acknowledgement (the client replies with a question) give no facts"
+  },
+  {
+    "id": 6,
+    "format": "email",
+    "client": "Ritu Malhotra",
+    "thread": "From: Ritu Malhotra <ritu@greenleaf.example>\nSent: Tuesday, 15 December 2026 9:02 AM\nTo: Neel Shah <neel@pixelworks.example>\nSubject: RE: NGO website\n\nHi Neel,\n\nSmall change: the budget is now ₹80,000, not ₹60,000, since we added the Hindi version.\n\n> The site should be in English and Hindi.\n\nThanks,\nRitu\n\nFrom: Neel Shah <neel@pixelworks.example>\nSent: Monday, 14 December 2026 4:10 PM\nTo: Ritu Malhotra <ritu@greenleaf.example>\nSubject: RE: NGO website\n\nHi Ritu, noted on Hindi. Should I add a blog too?\n\nNeel\n\nFrom: Ritu Malhotra <ritu@greenleaf.example>\nSent: Monday, 14 December 2026 11:20 AM\nTo: Neel Shah <neel@pixelworks.example>\nSubject: NGO website\n\nHello Neel,\n\nWe need a website for our NGO with a donations page and a volunteer sign-up form. Budget ₹60,000. Go-live by 31 January 2027.\nThe site should be in English and Hindi.\n\nRegards,\nRitu",
+    "messages": [
+      { "sender": "Ritu Malhotra", "time": "Monday, 14 December 2026 11:20 AM" },
+      { "sender": "Neel Shah", "time": "Monday, 14 December 2026 4:10 PM" },
+      { "sender": "Ritu Malhotra", "time": "Tuesday, 15 December 2026 9:02 AM" }
+    ],
+    "facts": [
+      { "text": "website", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "donations page", "dimension": 2, "message": 1, "status": "confirmed" },
+      { "text": "volunteer sign-up form", "dimension": 3, "message": 1, "status": "confirmed" },
+      { "text": "₹60,000", "dimension": 7, "message": 1, "status": "superseded", "supersededBy": "₹80,000" },
+      { "text": "31 January 2027", "dimension": 6, "message": 1, "status": "confirmed" },
+      { "text": "English and Hindi", "dimension": 3, "message": 1, "status": "confirmed" },
+      { "text": "₹80,000", "dimension": 7, "message": 3, "status": "confirmed" }
+    ],
+    "notFacts": [{ "text": "blog", "message": 2 }],
+    "tests": "Outlook From/Sent/To/Subject blocks pasted newest first, numbered oldest first; the '>' line duplicates message 1 and is removed; 'now ₹80,000, not ₹60,000' supersedes the budget"
+  },
+  {
+    "id": 7,
+    "format": "plain",
+    "toggle": true,
+    "client": null,
+    "thread": "Need a portfolio website for my photography. It needs a home page and an about page.\n\nAlso add a contact page please.\n\nAnd a testimonials section on the home page.\n\nDeadline 10 March 2027. Budget Rs 20,000.\n\nActually change the deadline to 25 March 2027.",
+    "messages": [
+      { "sender": null, "time": null },
+      { "sender": null, "time": null },
+      { "sender": null, "time": null },
+      { "sender": null, "time": null },
+      { "sender": null, "time": null }
+    ],
+    "facts": [
+      { "text": "portfolio website", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "home page", "dimension": 2, "message": 1, "status": "confirmed" },
+      { "text": "about page", "dimension": 2, "message": 1, "status": "confirmed" },
+      { "text": "contact page", "dimension": 2, "message": 2, "status": "confirmed" },
+      { "text": "testimonials section", "dimension": 3, "message": 3, "status": "confirmed" },
+      { "text": "10 March 2027", "dimension": 6, "message": 4, "status": "superseded", "supersededBy": "25 March 2027" },
+      { "text": "Rs 20,000", "dimension": 7, "message": 4, "status": "confirmed" },
+      { "text": "25 March 2027", "dimension": 6, "message": 5, "status": "confirmed" }
+    ],
+    "notFacts": [],
+    "tests": "Plain blank-line thread (toggle on, no senders, every message is the client's); added pages must NOT supersede earlier pages; 'Actually change the deadline to' supersedes the date"
+  },
+  {
+    "id": 8,
+    "format": "whatsapp",
+    "client": "Anjali Verma",
+    "thread": "15/12/26, 10:15 am - Anjali Verma: Hi! Salon ke liye booking app banana hai\n15/12/26, 10:16 am - Anjali Verma: Features: online booking aur staff login\n15/12/26, 10:40 am - You: Sure, kuch aur?\n15/12/26, 11:02 am - Anjali Verma: haan, payment gateway bhi chahiye\n15/12/26, 11:03 am - Anjali Verma: Aur WhatsApp reminders bhi\n15/12/26, 11:30 am - Anjali Verma: Budget 1.5 lakh, launch 1 March 2027 tak",
+    "messages": [
+      { "sender": "Anjali Verma", "time": "10:15 am" },
+      { "sender": "Anjali Verma", "time": "10:16 am" },
+      { "sender": "You", "time": "10:40 am" },
+      { "sender": "Anjali Verma", "time": "11:02 am" },
+      { "sender": "Anjali Verma", "time": "11:03 am" },
+      { "sender": "Anjali Verma", "time": "11:30 am" }
+    ],
+    "facts": [
+      { "text": "booking app", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "online booking", "dimension": 3, "message": 2, "status": "confirmed" },
+      { "text": "staff login", "dimension": 3, "message": 2, "status": "confirmed" },
+      { "text": "payment gateway", "dimension": 3, "message": 4, "status": "confirmed" },
+      { "text": "WhatsApp reminders", "dimension": 3, "message": 5, "status": "confirmed" },
+      { "text": "1.5 lakh", "dimension": 7, "message": 6, "status": "confirmed" },
+      { "text": "1 March 2027", "dimension": 6, "message": 6, "status": "confirmed" }
+    ],
+    "notFacts": [],
+    "tests": "Indian Android export (lowercase am, U+202F); Hinglish feature list grows over three messages and nothing is superseded; 'haan, payment gateway…' is more than an acknowledgement"
+  },
+  {
+    "id": 9,
+    "format": "whatsapp",
+    "client": "Rohit Gupta",
+    "thread": "[16/12/26, 9:05:11 AM] Rohit Gupta: Restaurant ka website chahiye, 4 pages\n[16/12/26, 9:05:40 AM] Rohit Gupta: Budget ₹25,000\n[16/12/26, 9:20:02 AM] Sneha: Okay! Menu PDF bhejiye\n‎[16/12/26, 9:31:17 AM] Rohit Gupta: ‎image omitted\n[16/12/26, 9:40:55 AM] Rohit Gupta: 4 nahi, 6 pages karo. Online table booking bhi add karo",
+    "messages": [
+      { "sender": "Rohit Gupta", "time": "9:05:11 AM" },
+      { "sender": "Rohit Gupta", "time": "9:05:40 AM" },
+      { "sender": "Sneha", "time": "9:20:02 AM" },
+      { "sender": "Rohit Gupta", "time": "9:40:55 AM" }
+    ],
+    "facts": [
+      { "text": "website", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "4 pages", "dimension": 2, "message": 1, "status": "superseded", "supersededBy": "6 pages" },
+      { "text": "₹25,000", "dimension": 7, "message": 2, "status": "confirmed" },
+      { "text": "6 pages", "dimension": 2, "message": 4, "status": "confirmed" },
+      { "text": "Online table booking", "dimension": 3, "message": 4, "status": "confirmed" }
+    ],
+    "notFacts": [],
+    "tests": "Hinglish correction '4 nahi, 6 pages karo' supersedes the page count; image omitted skipped; provider request with no acknowledgement"
+  },
+  {
+    "id": 10,
+    "format": "whatsapp",
+    "client": "Karan Mehta",
+    "thread": "12/10/26, 4:01 PM - Lisa joined using this group's invite link\n12/10/26, 4:02 PM - Karan Mehta: Hi both, this is for our wedding planning business. We need a 5 page website\n12/10/26, 4:05 PM - Lisa: Hi Karan, I'm the designer. Shall we use a white and gold palette?\n12/10/26, 4:06 PM - Karan Mehta: sounds good\n12/10/26, 4:10 PM - Omar: I'll handle development. Hosting on Vercel, domain you already own?\n12/10/26, 4:15 PM - Karan Mehta: Yes we own karanevents.example, deadline is 30 December 2026",
+    "messages": [
+      { "sender": "Karan Mehta", "time": "4:02 PM" },
+      { "sender": "Lisa", "time": "4:05 PM" },
+      { "sender": "Karan Mehta", "time": "4:06 PM" },
+      { "sender": "Omar", "time": "4:10 PM" },
+      { "sender": "Karan Mehta", "time": "4:15 PM" }
+    ],
+    "facts": [
+      { "text": "website", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "5 page", "dimension": 2, "message": 1, "status": "confirmed" },
+      { "text": "white and gold palette", "dimension": 5, "message": 2, "status": "unclear", "agreedIn": 3 },
+      { "text": "we own karanevents.example", "dimension": 10, "message": 5, "status": "confirmed" },
+      { "text": "30 December 2026", "dimension": 6, "message": 5, "status": "confirmed" }
+    ],
+    "notFacts": [{ "text": "Vercel", "message": 4 }],
+    "tests": "Group chat: join notice skipped; two provider-side senders; 'sounds good' acknowledges a proposal; a reply that starts with 'Yes' but says more is not an acknowledgement"
+  },
+  {
+    "id": 11,
+    "format": "email",
+    "client": "Aisha Rahman",
+    "thread": "From: Aisha Rahman <aisha@fitloop.example>\nSubject: Re: Fitness app\n\nSounds good, go ahead with 8 screens then. We'll share the Figma file by Friday.\n\nOn Tue, 15 Dec 2026 at 17:42, Dev Patel <dev@studio.example> wrote:\n> Hi Aisha, for the iOS app I'd estimate 8 screens. Does that work?\n>\n> On Tue, 15 Dec 2026 at 10:05, Aisha Rahman <aisha@fitloop.example> wrote:\n>> Hi Dev, we need an iOS app for our fitness challenges. Users join a challenge and log workouts. Budget $6,000.",
+    "messages": [
+      { "sender": "Aisha Rahman", "time": "Tue, 15 Dec 2026 at 10:05" },
+      { "sender": "Dev Patel", "time": "Tue, 15 Dec 2026 at 17:42" },
+      { "sender": "Aisha Rahman", "time": null }
+    ],
+    "facts": [
+      { "text": "app", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "iOS", "dimension": 9, "message": 1, "status": "confirmed" },
+      { "text": "join a challenge", "dimension": 3, "message": 1, "status": "confirmed" },
+      { "text": "log workouts", "dimension": 3, "message": 1, "status": "confirmed" },
+      { "text": "$6,000", "dimension": 7, "message": 1, "status": "confirmed" },
+      { "text": "8 screens", "dimension": 2, "message": 3, "status": "confirmed" }
+    ],
+    "notFacts": [{ "text": "8 screens", "message": 2 }],
+    "tests": "Gmail 'On … wrote:' reply chain where the nested '>' quotes are the ONLY copy of older messages (not duplicates), so they become messages 1 and 2; the client restates the proposal in her own words, so it is Confirmed from message 3"
+  },
+  {
+    "id": 12,
+    "format": "whatsapp",
+    "client": "Tom Becker",
+    "thread": "[12/11/26, 3:15 PM] Tom Becker: We need a booking website for our surf school, budget ₹50,000\n[12/11/26, 3:16 PM] Tom Becker: Go live by 15 January 2027\n[12/11/26, 3:40 PM] You: Got it\n[12/12/26, 10:05 AM] Tom Becker: Change the go-live to 1 February 2027 please\n[12/12/26, 10:06 AM] Tom Becker: And the budget is flexible honestly",
+    "messages": [
+      { "sender": "Tom Becker", "time": "3:15 PM" },
+      { "sender": "Tom Becker", "time": "3:16 PM" },
+      { "sender": "You", "time": "3:40 PM" },
+      { "sender": "Tom Becker", "time": "10:05 AM" },
+      { "sender": "Tom Becker", "time": "10:06 AM" }
+    ],
+    "facts": [
+      { "text": "booking website", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "₹50,000", "dimension": 7, "message": 1, "status": "unclear", "conflictWith": "flexible" },
+      { "text": "15 January 2027", "dimension": 6, "message": 2, "status": "superseded", "supersededBy": "1 February 2027" },
+      { "text": "1 February 2027", "dimension": 6, "message": 4, "status": "confirmed" },
+      { "text": "flexible", "dimension": 7, "message": 5, "status": "unclear" }
+    ],
+    "notFacts": [],
+    "tests": "mm/dd/yy bracket without seconds, U+202F; 'Change the go-live to' supersedes the date; a later vague budget does not supersede the amount, both become Unclear"
+  },
+  {
+    "id": 13,
+    "format": "whatsapp",
+    "client": "Farah Ali",
+    "thread": "12/09/26, 18:20 - Ishaan (Freelancer): Hi! Following up on your Upwork post about the dashboard\n12/09/26, 18:31 - Farah Ali: Yes. We need a sales dashboard\nconnected to our Google Sheets\nwith weekly and monthly views\n12/09/26, 18:32 - Farah Ali: <Media omitted>\n12/09/26, 18:35 - Ishaan (Freelancer): Should it have user logins?\n12/09/26, 18:36 - Farah Ali: yes\n12/09/26, 18:40 - Farah Ali: Deadline in 3 weeks, budget $1,200",
+    "messages": [
+      { "sender": "Ishaan (Freelancer)", "time": "18:20" },
+      { "sender": "Farah Ali", "time": "18:31" },
+      { "sender": "Ishaan (Freelancer)", "time": "18:35" },
+      { "sender": "Farah Ali", "time": "18:36" },
+      { "sender": "Farah Ali", "time": "18:40" }
+    ],
+    "facts": [
+      { "text": "sales dashboard", "dimension": 1, "message": 2, "status": "confirmed" },
+      { "text": "Google Sheets", "dimension": 9, "message": 2, "status": "confirmed" },
+      { "text": "weekly and monthly views", "dimension": 3, "message": 2, "status": "confirmed" },
+      { "text": "user logins", "dimension": 3, "message": 3, "status": "unclear", "agreedIn": 4 },
+      { "text": "in 3 weeks", "dimension": 6, "message": 5, "status": "confirmed" },
+      { "text": "$1,200", "dimension": 7, "message": 5, "status": "confirmed" }
+    ],
+    "notFacts": [{ "text": "dashboard", "message": 1 }],
+    "tests": "The provider writes first, so the client must be picked explicitly (the default would choose the provider); multi-line message keeps its continuation lines; 'yes' acknowledges a provider question"
+  },
+  {
+    "id": 14,
+    "format": "plain",
+    "toggle": true,
+    "client": null,
+    "thread": "Mujhe kapdon ke liye ecommerce website chahiye, 30 products honge\n\nBudget 60k hai\n\nProducts shayad 50 ho jayenge, abhi decide nahi kiya",
+    "messages": [
+      { "sender": null, "time": null },
+      { "sender": null, "time": null },
+      { "sender": null, "time": null }
+    ],
+    "facts": [
+      { "text": "ecommerce website", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "30 products", "dimension": 2, "message": 1, "status": "unclear", "conflictWith": "shayad 50" },
+      { "text": "60k", "dimension": 7, "message": 2, "status": "confirmed" },
+      { "text": "shayad 50", "dimension": 2, "message": 3, "status": "unclear" }
+    ],
+    "notFacts": [],
+    "tests": "Hinglish plain thread (toggle on); a later hedged count ('shayad', 'abhi decide nahi') does not supersede, both become Unclear"
+  }
+]
