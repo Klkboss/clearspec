@@ -8,7 +8,8 @@ export const dynamic = "force-dynamic";
 
 // Simple in-memory rate limit per IP (resets on cold start; good enough for a demo deployment).
 const hits = new Map<string, { n: number; t: number }>();
-const LIMIT = 20; // requests
+// Requests per minute per IP; the e2e test server raises it (playwright.config.ts) so the suite isn't throttled.
+const LIMIT = Number(process.env.RATE_LIMIT_PER_MIN) || 20;
 const WINDOW = 60_000; // per minute
 
 export async function POST(req: Request) {

@@ -21,6 +21,7 @@ export default defineConfig({
     command: "npm run start",
     url: "http://localhost:3000",
     reuseExistingServer: !process.env.CI,
-    env: { LLM_API_KEY: "" },
+    // The suite sends more than the production limit of 20 requests a minute from one IP.
+    env: { LLM_API_KEY: "", RATE_LIMIT_PER_MIN: "1000" },
   },
 });
