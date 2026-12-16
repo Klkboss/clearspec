@@ -16,7 +16,16 @@ const TEXT: Record<AuditLabel, string> = { supported: "Supported", assumed: "Ass
 const ORDER: AuditLabel[] = ["contradicted", "assumed", "supported"];
 
 /** The start-page card: the client's request and the brief to check. */
-export function AuditForm({ onResult, onBusy }: { onResult: (r: AuditResult, masked: number) => void; onBusy: (busy: boolean) => void }) {
+export function AuditForm({
+  onResult,
+  onBusy,
+  confirm,
+}: {
+  onResult: (r: AuditResult, masked: number) => void;
+  onBusy: (busy: boolean) => void;
+  /** The page's in-app confirmation (the same one upload uses). */
+  confirm: (message: string, yes: string) => Promise<boolean>;
+}) {
   const [request, setRequest] = useState("");
   const [brief, setBrief] = useState("");
   const [mask, setMask] = useState(true);
@@ -90,7 +99,9 @@ export function AuditForm({ onResult, onBusy }: { onResult: (r: AuditResult, mas
           className="chip"
           disabled={loading}
           type="button"
-          onClick={() => {
+          onClick={async () => {
+            const typed = (request.trim() && request.trim() !== AUDIT_SAMPLE.request) || (brief.trim() && brief.trim() !== AUDIT_SAMPLE.brief);
+            if (typed && !(await confirm(`Replace the text in both boxes with the “${AUDIT_SAMPLE.label}” sample?`, "Replace"))) return;
             setRequest(AUDIT_SAMPLE.request);
             setBrief(AUDIT_SAMPLE.brief);
             run(AUDIT_SAMPLE.request, AUDIT_SAMPLE.brief);

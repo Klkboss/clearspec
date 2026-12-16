@@ -1,17 +1,18 @@
 # ClearSpec evaluation
 
-Run: 2026-12-16T19:51:13.213Z · set: requests (27 requests) · mode: rules-only
+Run: 2026-12-16T21:58:20.676Z · set: requests (30 requests) · mode: rules-only
 
 | Metric | Result | Target |
 | --- | --- | --- |
 | Unsupported Confirmed points | 0 | 0 |
 | Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote | 0 | 0 |
-| Expected facts found as Confirmed | 100.0% (66/66) | ≥ 90% |
-| Vague-term recall | 100.0% (38/38) | ≥ 95% |
-| Missing precision (strict: Missing on a covered dimension is a false positive) | 0.99 (70/71) | — |
-| Missing recall | 0.97 (70/72) | — |
+| AI doubts without vague words over a Confirmed fact (same dimension) | 0 | 0 |
+| Expected facts found as Confirmed | 100.0% (74/74) | ≥ 90% |
+| Vague-term recall | 100.0% (42/42) | ≥ 95% |
+| Missing precision (strict: Missing on a covered dimension is a false positive) | 0.99 (81/82) | — |
+| Missing recall | 0.98 (81/83) | — |
 | Missing F1, lenient (Round 2 metric) | 0.99 | F1 ≥ 0.85 |
-| Analysis time, mean / p95 / max | 19 / 160 / 189 ms | p95 < 8 s |
+| Analysis time, mean / p95 / max | 9 / 97 / 99 ms | p95 < 8 s |
 
 | # | Case | Mode | Readiness | Misses |
 | --- | --- | --- | --- | --- |
@@ -42,3 +43,6 @@ Run: 2026-12-16T19:51:13.213Z · set: requests (27 requests) · mode: rules-only
 | 25 | Uncertainty: Hinglish 'shayad' / 'pakka nahi' make the deadline Unclear; 'around' before money keeps the budget Confirmed | rules-only | 4/12 | all passed |
 | 26 | Uncertainty: 'around' / 'roughly' + number is Unclear for a count and a date, Confirmed for a budget; 'around' + place is not a hedge | rules-only | 3/12 | all passed |
 | 27 | Uncertainty: English hedges 'probably', 'ideally', 'subject to change' | rules-only | 2/12 | all passed |
+| 28 | AI doubt check: the Hinglish sample; an AI doubt with no vague word ('hamare gym ke liye website') must not cover the Confirmed 'website' | rules-only | 3/12 | all passed |
+| 29 | AI doubt check: plain facts and no vague words, so no Unclear point should cover them | rules-only | 3/12 | all passed |
+| 30 | AI doubt check: a doubt that names its reference ('like Meesho') is kept next to plain facts | rules-only | 2/12 | all passed |

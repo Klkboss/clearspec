@@ -119,6 +119,7 @@ test.describe("the same action twice, and actions during a run", () => {
     await expect(status(page)).toBeVisible();
     expect(calls).toBe(1);
     await page.getByRole("button", { name: "New request" }).click();
+    await req(page).fill(""); // typed text would make the sample ask first
     await page.locator(".samples").getByRole("button", { name: "Hinglish" }).dblclick();
     await expect(status(page)).toBeVisible();
     await expect(page.locator(".original")).toContainText("chahiye");
@@ -358,6 +359,7 @@ test.describe("refresh and Back", () => {
     await expect(request).toHaveValue("Need a website for my bakery.");
 
     await page.getByRole("button", { name: "ChatGPT bakery brief" }).click();
+    await confirmDialog(page).getByRole("button", { name: "Replace" }).click(); // the typed request is replaced only after asking
     await expect(page.getByRole("heading", { name: "Brief audit" })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading", { name: "Brief audit" })).toBeVisible();
@@ -498,6 +500,40 @@ test.describe("files", () => {
     await upload(page, fixture("whatsapp-thread.txt"));
     await confirmDialog(page).getByRole("button", { name: "Replace" }).click();
     await expect(req(page)).toHaveValue(readFileSync(fixture("whatsapp-thread.txt"), "utf8"));
+  });
+});
+
+test.describe("samples ask before replacing typed text", () => {
+  test("request mode: Keep my work keeps the text; Replace runs the sample; another sample's text is not asked about", async ({ page }) => {
+    await page.goto("/");
+    await req(page).fill("My own notes from the call");
+    await page.locator(".samples").getByRole("button", { name: "Hinglish" }).click();
+    await expect(confirmDialog(page)).toContainText("Replace the text in the box with the “Hinglish” sample?");
+    await keepMyWork(page);
+    await expect(req(page)).toHaveValue("My own notes from the call");
+    await expect(status(page)).toHaveCount(0);
+    await page.locator(".samples").getByRole("button", { name: "Hinglish" }).click();
+    await confirmDialog(page).getByRole("button", { name: "Replace" }).click();
+    await expect(page.locator(".original")).toContainText("chahiye");
+    // The box now holds a sample, not the user's text: the next sample runs without asking.
+    await page.getByRole("button", { name: "New request" }).click();
+    await page.locator(".samples").getByRole("button", { name: "Bakery (mixed)" }).click();
+    await expect(page.locator(".original")).toContainText("bakery");
+    await expect(confirmDialog(page)).toHaveCount(0);
+  });
+
+  test("audit mode: Keep my work keeps both boxes; Replace runs the sample", async ({ page }) => {
+    await page.goto("/");
+    await page.getByRole("tab", { name: "Audit a brief" }).click();
+    await page.locator("#audit-brief").fill("- My own brief line");
+    await page.getByRole("button", { name: "ChatGPT bakery brief" }).click();
+    await expect(confirmDialog(page)).toContainText("Replace the text in both boxes with the “ChatGPT bakery brief” sample?");
+    await keepMyWork(page);
+    await expect(page.locator("#audit-brief")).toHaveValue("- My own brief line");
+    await expect(page.locator("#audit-req")).toHaveValue("");
+    await page.getByRole("button", { name: "ChatGPT bakery brief" }).click();
+    await confirmDialog(page).getByRole("button", { name: "Replace" }).click();
+    await expect(page.getByRole("heading", { name: "Brief audit" })).toBeVisible();
   });
 });
 

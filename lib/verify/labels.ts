@@ -1,7 +1,7 @@
 import type { DiscardedPoint, DimensionId, Point } from "../types";
 import { GROUPS } from "../engine/lexicon";
-import { findVagueTerms } from "../engine/rules";
-import { DATE_RE, DURATION_RE, MONEY_RE, COUNT_RE, hasMatch } from "../engine/patterns";
+import { APPROX, findVagueTerms, markUncertain, triggerOn } from "../engine/rules";
+import { DATE_RE, DURATION_RE, MONEY_RE, COUNT_RE, hasMatch, phraseRegex } from "../engine/patterns";
 import { verifyQuote } from "./verify";
 
 export interface CandidatePoint {
@@ -88,4 +88,39 @@ export function applyLabelRules(
     });
   }
   return { points, discarded };
+}
+
+/** A reason that names what exactly is missing (a count, date, amount, platform…), not just "not detailed". */
+const SPECIFIC_WHY =
+  /\b(?:how many|how much|which|when|who|number|count|quantity|dates?|deadline|year|amount|price|cost|figure|currency|platform|technology|tech stack|framework|language|tool|integration|gateway|provider|hosting|domain|format)\b/i;
+const APPROX_WORD_RE = phraseRegex(APPROX);
+
+const overlap = (a: Point, b: Point) => !!a.quote && !!b.quote && a.quote.start < b.quote.end && b.quote.start < a.quote.end;
+
+/**
+ * An AI Unclear point must show its doubt in the client's words: a vague word, a reference ("like X"), a hedge,
+ * an approximation or a conflict. Without one, the AI's doubt can't be checked, so:
+ *  - over a Confirmed point on the same dimension it is dropped (the amber mark would hide a verified fact);
+ *  - elsewhere it stays only if its reason names a specific missing detail ("no page count").
+ * Runs after markUncertain, so `points` carry their final hedged labels.
+ */
+export function dropBareDoubts(original: string, points: Point[]): { points: Point[]; discarded: DiscardedPoint[] } {
+  const discarded: DiscardedPoint[] = [];
+  const kept = points.filter((p) => {
+    if (p.source !== "llm" || p.label !== "unclear" || !p.quote || p.conflictWith) return true;
+    // A trigger in its own words, or a hedge elsewhere in its clause ("Hosting, not sure yet").
+    // "around ₹40,000" counts too, though the rules keep that one as an approximate Confirmed budget.
+    if (triggerOn(p.quote, p.quote) || hasMatch(APPROX_WORD_RE, p.quote.text) || markUncertain(original, [{ ...p, label: "confirmed" }])[0].label === "unclear") return true;
+    const fact = points.find((q) => q.label === "confirmed" && q.dimension === p.dimension && overlap(p, q));
+    if (!fact && SPECIFIC_WHY.test(p.why ?? "")) return true;
+    discarded.push({
+      claim: p.claim,
+      quote: p.quote.text,
+      reason: fact
+        ? `Discarded: doubt without vague words over the Confirmed “${fact.quote!.text}”.`
+        : "Discarded: doubt without vague words, and its reason names no specific missing detail.",
+    });
+    return false;
+  });
+  return { points: kept, discarded };
 }
