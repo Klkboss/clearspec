@@ -545,6 +545,7 @@ export default function ClearSpec() {
             </div>
             {auditMode ? (
               <AuditForm
+                confirm={confirmInApp}
                 onBusy={setAuditBusy}
                 onResult={(r, masked) => {
                   setAudit({ result: r, masked });
@@ -617,8 +618,12 @@ export default function ClearSpec() {
                     key={s.label}
                     className="chip"
                     disabled={loading}
-                    onClick={() => {
+                    onClick={async () => {
+                      // Text the user typed or uploaded is replaced only after they agree; a sample's own text is not theirs.
+                      const typed = input.trim() && !SAMPLES.some((x) => x.text === input.trim());
+                      if (typed && !(await confirmInApp(`Replace the text in the box with the “${s.label}” sample?`, "Replace"))) return;
                       setInput(s.text);
+                      setDocName(null);
                       run(s.text);
                     }}
                     type="button"
@@ -690,9 +695,9 @@ export default function ClearSpec() {
 
           {showDebug && (
             <div className="card debug">
-              <b>Discarded by the quote verifier</b>
+              <b>Discarded by the verifier</b>
               {result.discarded.length === 0 ? (
-                <p className="muted small">Nothing was discarded: every proposed quote was found in the request.</p>
+                <p className="muted small">Nothing was discarded: every proposed quote was found in the request, and every doubt names its vague words.</p>
               ) : (
                 <ul>
                   {result.discarded.map((d, i) => (

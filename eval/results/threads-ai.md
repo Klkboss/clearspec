@@ -1,21 +1,22 @@
 # ClearSpec thread evaluation
 
-Run: 2026-12-16T19:54:28.454Z · set: threads (16 threads, 87 gold facts) · mode: AI + rules (gemma-4-26b-a4b-it), full AI runs 16/16
+Run: 2026-12-16T22:00:42.228Z · set: threads (17 threads, 91 gold facts) · mode: AI + rules (gemma-4-26b-a4b-it), full AI runs 17/17
 
 | Metric | Result | Target |
 | --- | --- | --- |
 | Unsupported Confirmed points | 0 | 0 |
 | Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote | 0 | 0 |
+| AI doubts without vague words over a Confirmed fact (same dimension) | 0 | 0 |
 | Facts from provider messages that the client did not acknowledge | 0 (gold “not facts” hit: 0) | 0 |
-| Threads split correctly (message count, senders, times) | 100.0% (16/16) | 100% |
-| Provenance: found facts attributed to the right message, exact offsets | 100.0% (85/85) | 100% |
+| Threads split correctly (message count, senders, times) | 100.0% (17/17) | 100% |
+| Provenance: found facts attributed to the right message, exact offsets | 100.0% (89/89) | 100% |
 | False supersessions (Superseded on a fact the client did not replace) | 0 of 5 | 0 |
 | Supersession recall (gold superseded facts marked Superseded, linked to the newer fact) | 100.0% (5/5) | — |
 | Hedge recall (earlier value Unclear, linked to the later hedge) | 75.0% (3/4) | — |
 | Acknowledged proposals found as Unclear, agreed in the right message | 80.0% (8/10) | — |
-| Gold facts found (any label) | 97.7% (85/87) | — |
-| Status accuracy (gold label and link) | 96.6% (84/87) | — |
-| Thread analysis time, mean / p95 / max | 2528 / 6485 / 6485 ms | p95 < 20 s |
+| Gold facts found (any label) | 97.8% (89/91) | — |
+| Status accuracy (gold label and link) | 96.7% (88/91) | — |
+| Thread analysis time, mean / p95 / max | 2255 / 3953 / 3953 ms | p95 < 20 s |
 
 | # | Case | Mode | Messages | Misses |
 | --- | --- | --- | --- | --- |
@@ -35,3 +36,4 @@ Run: 2026-12-16T19:54:28.454Z · set: threads (16 threads, 87 gold facts) · mod
 | 14 | Hinglish plain thread (toggle on); a later hedged count ('shayad', 'abhi decide nahi') does not supersede, both become Unclear | full | 3 | “30 products” unclear→confirmed |
 | 15 | Plain thread (toggle on); a hedged Hinglish deadline ('shayad', 'pakka nahi') is Unclear only; 'around' before money keeps the budget Confirmed | full | 3 | all passed |
 | 16 | Hinglish plain thread (toggle on); a later approximate count ('lagbhag 12 pages') does not supersede, both become Unclear; 'around' + date and 'sure nahi' are hedges | full | 3 | all passed |
+| 17 | AI doubt check (Hinglish plain thread): plain facts with no vague words; an AI doubt without vague words must not cover them | full | 3 | all passed |

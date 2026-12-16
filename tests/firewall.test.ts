@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { verifyQuote } from "../lib/verify/verify";
-import { applyLabelRules } from "../lib/verify/labels";
+import { applyLabelRules, type CandidatePoint } from "../lib/verify/labels";
 import { analyze } from "../lib/analyze";
+import { analyzeInput } from "../lib/thread/analyze";
 import { composeBrief, TBC, fieldText } from "../lib/compose/brief";
 import { segmentText } from "../components/highlight";
 import { maskPII } from "../lib/pii";
@@ -138,6 +139,51 @@ describe("pipeline", () => {
       propose: async () => [{ dimension: 4, label: "unclear", claim: "Content owner unclear", quote: "We will provide all copy" }],
     });
     expect(r2.points.filter((p) => p.dimension === 4).map((p) => p.label)).toEqual(["unclear"]);
+  });
+  describe("an AI doubt must name its trigger", () => {
+    const GYM = "Hello bhaiya, hamare gym ke liye website jaldi chahiye, modern sa look, 4-5 pages.";
+    const doubt = (dimension: CandidatePoint["dimension"], quote: string, why: string) => async (): Promise<CandidatePoint[]> => [{ dimension, label: "unclear", claim: "Doubt", quote, why }];
+
+    it("no vague word and over a Confirmed fact: dropped, and logged", async () => {
+      const r = await analyze(GYM, { propose: doubt(1, "hamare gym ke liye website", "The business goal is not detailed.") });
+      expect(r.points.filter((p) => p.dimension === 1).map((p) => [p.label, p.quote?.text])).toEqual([["confirmed", "website"]]);
+      expect(r.discarded).toEqual([
+        { claim: "Doubt", quote: "hamare gym ke liye website", reason: "Discarded: doubt without vague words over the Confirmed “website”." },
+      ]);
+    });
+
+    it("no vague word, over nothing: kept only when the reason names a specific missing detail", async () => {
+      const kept = await analyze("Need a website for my gym.", { propose: doubt(2, "Need a website", "The number of pages is not mentioned.") });
+      expect(kept.points.filter((p) => p.dimension === 2).map((p) => [p.label, p.source])).toEqual([["unclear", "llm"]]);
+      expect(kept.discarded).toEqual([]);
+
+      const vague = await analyze("Need a website for my gym.", { propose: doubt(2, "Need a website", "This is not detailed enough.") });
+      expect(vague.points.filter((p) => p.dimension === 2).map((p) => p.label)).toEqual(["missing"]);
+      expect(vague.discarded[0].reason).toBe("Discarded: doubt without vague words, and its reason names no specific missing detail.");
+    });
+
+    it("a vague word, a reference, a hedge or an approximation keeps the doubt", async () => {
+      const cases: [string, CandidatePoint["dimension"], string][] = [
+        [GYM, 5, "modern sa look"], // vague word
+        ["Need a store like Meesho.", 2, "store like Meesho"], // reference
+        ["Need a website for my gym. Hosting, not sure yet.", 10, "Hosting"], // hedge in its clause
+        ["Need a website with around 6 pages.", 2, "around 6 pages"], // approximation
+      ];
+      for (const [text, d, quote] of cases) {
+        const r = await analyze(text, { propose: doubt(d, quote, "Not detailed.") });
+        expect(r.discarded, quote).toEqual([]);
+        expect(r.points.some((p) => p.dimension === d && p.label === "unclear"), quote).toBe(true);
+      }
+    });
+
+    it("a thread message runs the same check", async () => {
+      const t = "Hamare clinic ke liye website chahiye\n\nBudget ₹45,000";
+      const r = await analyzeInput(t, { plain: true }, {
+        proposeThread: async () => [{ message: 1, dimension: 1, label: "unclear", claim: "Doubt", quote: "clinic ke liye website", why: "Goal not detailed." }],
+      });
+      expect(r.points.filter((p) => p.dimension === 1).map((p) => p.label)).toEqual(["confirmed"]);
+      expect(r.discarded.map((d) => d.reason)).toEqual(["Discarded: doubt without vague words over the Confirmed “website”."]);
+    });
   });
   it("a rules Unclear point still beats an overlapping LLM Confirmed one", async () => {
     const r = await analyze("Need it before Diwali", {

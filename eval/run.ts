@@ -16,6 +16,8 @@
  *    or an Unclear point whose vague word / hedge / approximation sits on a Confirmed point's words
  *    (Confirmed "₹40,000" vs Unclear "around ₹40,000"; NOT "website" vs "Build a modern website").
  *    Must be 0 in rules mode; reported in AI mode.
+ *  - bare AI doubts (requests and threads): AI Unclear points with no vague word, reference, hedge or approximation
+ *    in their words that sit on a Confirmed point of the same dimension (the amber mark hides the fact). Must be 0.
  *
  * AI mode runs cases one at a time with a short pause; a case whose AI step hit a rate limit (429) is re-run
  * after the provider's Retry-After, up to 3 tries, so every case reaches the model ("full AI runs n/n").
@@ -30,7 +32,8 @@ import { analyze } from "../lib/analyze";
 import { auditWithLlm, extractThreadWithLlm, extractWithLlm, llmConfigFromEnv } from "../lib/llm/extract";
 import { auditBrief } from "../lib/audit";
 import { analyzeInput } from "../lib/thread/analyze";
-import { triggerOn } from "../lib/engine/rules";
+import { APPROX, triggerOn } from "../lib/engine/rules";
+import { hasMatch, phraseRegex } from "../lib/engine/patterns";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { AnalysisResult, AuditLabel, Point } from "../lib/types";
 
@@ -90,6 +93,20 @@ function labelClashes(points: Point[]): Point[] {
   return q.filter((a) => q.some((b) => b.dimension === a.dimension && b.label !== a.label && (same(a, b) || on(a, b) || on(b, a))));
 }
 
+const APPROX_WORD_RE = phraseRegex(APPROX);
+/** AI Unclear points whose words hold no trigger, over a Confirmed point on the same dimension. */
+function bareDoubts(points: Point[]): Point[] {
+  const conf = points.filter((p) => p.label === "confirmed" && p.quote);
+  return points.filter(
+    (u) =>
+      u.source === "llm" && u.label === "unclear" && u.quote && !u.conflictWith && !u.agreedIn &&
+      !triggerOn(u.quote, u.quote) && !hasMatch(APPROX_WORD_RE, u.quote.text) &&
+      conf.some((c) => c.dimension === u.dimension && c.quote!.start < u.quote!.end && u.quote!.start < c.quote!.end),
+  );
+}
+const bareText = (ps: Point[]) => ps.map((p) => `bare doubt: d${p.dimension} “${p.quote!.text}”`);
+const bareRow = (n: number) => `| AI doubts without vague words over a Confirmed fact (same dimension) | ${n} | 0 |`;
+
 // Rate limits: the last 429 seen by a guarded AI call, and the case-level retry around it.
 let rateLimitedMs: number | undefined;
 const guard =
@@ -131,7 +148,7 @@ const modeLine = (cfg: Cfg | undefined, full: number, n: number) =>
   cfg ? `AI + rules (${cfg.model}${cfg.reasoningEffort ? `, reasoning_effort=${cfg.reasoningEffort}` : ""}), full AI runs ${full}/${n}` : "rules-only";
 
 async function run(mode: "rules" | "ai", cfg?: Cfg) {
-  let unsupported = 0, clashes = 0;
+  let unsupported = 0, clashes = 0, bare = 0;
   let confirmHit = 0, confirmTotal = 0;
   let vagueHit = 0, vagueTotal = 0;
   let tp = 0, fp = 0, fn = 0, strictFp = 0;
@@ -150,7 +167,9 @@ async function run(mode: "rules" | "ai", cfg?: Cfg) {
     const confirmedQuotes = confirmed.map((p) => norm(p.quote?.text ?? ""));
     const clash = labelClashes(r.points);
     clashes += clash.length;
-    const misses: string[] = clashText(clash);
+    const doubts = bareDoubts(r.points);
+    bare += doubts.length;
+    const misses: string[] = [...clashText(clash), ...bareText(doubts)];
     for (const f of c.confirm.map(goldText)) {
       confirmTotal++;
       if (confirmedQuotes.some((q) => q.includes(norm(f)) || norm(f).includes(q) && q.length > 2)) confirmHit++;
@@ -200,6 +219,7 @@ async function run(mode: "rules" | "ai", cfg?: Cfg) {
     `| --- | --- | --- |`,
     `| Unsupported Confirmed points | ${unsupported} | 0 |`,
     clashRow(clashes),
+    bareRow(bare),
     `| Expected facts found as Confirmed | ${pct(confirmHit, confirmTotal)} (${confirmHit}/${confirmTotal}) | ≥ 90% |`,
     `| Vague-term recall | ${pct(vagueHit, vagueTotal)} (${vagueHit}/${vagueTotal}) | ≥ 95% |`,
     `| Missing precision (strict: Missing on a covered dimension is a false positive) | ${strictPrecision.toFixed(2)} (${tp}/${tp + strictFp}) | — |`,
@@ -219,6 +239,7 @@ async function run(mode: "rules" | "ai", cfg?: Cfg) {
   const failed = [
     unsupported > 0 && "unsupported Confirmed points",
     mode === "rules" && clashes > 0 && "label clashes",
+    bare > 0 && "AI doubts without vague words",
     confirmHit / confirmTotal < 0.9 && "confirm recall < 90%",
     vagueHit / vagueTotal < 0.95 && "vague recall < 95%",
     f1 < 0.85 && "missing F1 < 0.85",
@@ -363,7 +384,7 @@ interface ThreadCase {
 
 async function runThreads(mode: "rules" | "ai", cfg?: Cfg) {
   const set: ThreadCase[] = raw;
-  let clashes = 0, unsupported = 0, leaks = 0, splitOk = 0, factTotal = 0, found = 0, provOk = 0, statusOk = 0;
+  let clashes = 0, bare = 0, unsupported = 0, leaks = 0, splitOk = 0, factTotal = 0, found = 0, provOk = 0, statusOk = 0;
   let supTotal = 0, supOk = 0, supPred = 0, falseSup = 0, hedgeTotal = 0, hedgeOk = 0, agreeTotal = 0, agreeOk = 0, notFactHits = 0;
   const times: number[] = [];
   let fullModeRuns = 0;
@@ -377,7 +398,9 @@ async function runThreads(mode: "rules" | "ai", cfg?: Cfg) {
     if (r.mode === "full") fullModeRuns++;
     const clash = labelClashes(r.points);
     clashes += clash.length;
-    const misses: string[] = clashText(clash);
+    const doubts = bareDoubts(r.points);
+    bare += doubts.length;
+    const misses: string[] = [...clashText(clash), ...bareText(doubts)];
     const msgs = r.thread?.messages ?? [];
     const pts = r.points.filter((p) => p.label !== "missing" && p.quote);
 
@@ -449,6 +472,7 @@ async function runThreads(mode: "rules" | "ai", cfg?: Cfg) {
     `| --- | --- | --- |`,
     `| Unsupported Confirmed points | ${unsupported} | 0 |`,
     clashRow(clashes),
+    bareRow(bare),
     `| Facts from provider messages that the client did not acknowledge | ${leaks} (gold “not facts” hit: ${notFactHits}) | 0 |`,
     `| Threads split correctly (message count, senders, times) | ${pct(splitOk, set.length)} (${splitOk}/${set.length}) | 100% |`,
     `| Provenance: found facts attributed to the right message, exact offsets | ${pct(provOk, found)} (${provOk}/${found}) | 100% |`,
@@ -470,6 +494,7 @@ async function runThreads(mode: "rules" | "ai", cfg?: Cfg) {
   const failed = [
     unsupported > 0 && "unsupported Confirmed points",
     mode === "rules" && clashes > 0 && "label clashes",
+    bare > 0 && "AI doubts without vague words",
     leaks > 0 && "provider facts",
     splitOk < set.length && "split errors",
     provOk < found && "provenance errors",

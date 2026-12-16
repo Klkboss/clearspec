@@ -1,6 +1,6 @@
 import type { AnalysisResult } from "./types";
 import { runRules, resetIds, markUncertain } from "./engine/rules";
-import { applyLabelRules, resetLabelIds, type CandidatePoint } from "./verify/labels";
+import { applyLabelRules, dropBareDoubts, resetLabelIds, type CandidatePoint } from "./verify/labels";
 import { addMissing, mergePoints, rankQuestions, readiness } from "./compose/assemble";
 import { trimQuote } from "./verify/verify";
 
@@ -45,7 +45,10 @@ export async function analyze(input: string, opts: AnalyzeOptions = {}): Promise
   const proposed = [...rulePoints, ...llmPoints];
   const marked = markUncertain(original, proposed);
   const hedged = new Set(marked.filter((p, i) => p.label !== proposed[i].label).map((p) => p.id));
-  const points = addMissing(mergePoints(marked.slice(0, rulePoints.length), marked.slice(rulePoints.length), hedged))
+  const bare = dropBareDoubts(original, marked);
+  discarded = [...discarded, ...bare.discarded];
+  const isRule = new Set(rulePoints.map((p) => p.id));
+  const points = addMissing(mergePoints(bare.points.filter((p) => isRule.has(p.id)), bare.points.filter((p) => !isRule.has(p.id)), hedged))
     .map((p) => (p.quote ? { ...p, quote: trimQuote(p.quote) } : p))
     .sort(
     (a, b) => a.dimension - b.dimension || (a.quote?.start ?? 1e9) - (b.quote?.start ?? 1e9),

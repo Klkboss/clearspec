@@ -357,5 +357,25 @@
     ],
     "notFacts": [],
     "tests": "Hinglish plain thread (toggle on); a later approximate count ('lagbhag 12 pages') does not supersede, both become Unclear; 'around' + date and 'sure nahi' are hedges"
+  },
+  {
+    "id": 17,
+    "format": "plain",
+    "toggle": true,
+    "client": null,
+    "thread": "Hamare dental clinic ke liye website chahiye\n\nPatients online appointments book kar sakein\n\nBudget ₹45,000, launch by 1 May 2027",
+    "messages": [
+      { "sender": null, "time": null },
+      { "sender": null, "time": null },
+      { "sender": null, "time": null }
+    ],
+    "facts": [
+      { "text": "website", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "appointments", "dimension": 3, "message": 2, "status": "confirmed" },
+      { "text": "₹45,000", "dimension": 7, "message": 3, "status": "confirmed" },
+      { "text": "1 May 2027", "dimension": 6, "message": 3, "status": "confirmed" }
+    ],
+    "notFacts": [],
+    "tests": "AI doubt check (Hinglish plain thread): plain facts with no vague words; an AI doubt without vague words must not cover them"
   }
 ]
