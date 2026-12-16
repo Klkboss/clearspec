@@ -1,16 +1,17 @@
 # ClearSpec evaluation
 
-Run: 2026-12-16T18:47:42.753Z · set: requests (27 requests) · mode: rules-only
+Run: 2026-12-16T19:51:13.213Z · set: requests (27 requests) · mode: rules-only
 
 | Metric | Result | Target |
 | --- | --- | --- |
 | Unsupported Confirmed points | 0 | 0 |
+| Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote | 0 | 0 |
 | Expected facts found as Confirmed | 100.0% (66/66) | ≥ 90% |
 | Vague-term recall | 100.0% (38/38) | ≥ 95% |
 | Missing precision (strict: Missing on a covered dimension is a false positive) | 0.99 (70/71) | — |
 | Missing recall | 0.97 (70/72) | — |
 | Missing F1, lenient (Round 2 metric) | 0.99 | F1 ≥ 0.85 |
-| Analysis time, mean / p95 / max | 34 / 307 / 364 ms | p95 < 8 s |
+| Analysis time, mean / p95 / max | 19 / 160 / 189 ms | p95 < 8 s |
 
 | # | Case | Mode | Readiness | Misses |
 | --- | --- | --- | --- | --- |
