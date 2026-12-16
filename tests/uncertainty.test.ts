@@ -120,6 +120,38 @@ describe("uncertainty lexicon", () => {
     expect((await dim("Website for tourists around Jaipur with 5 pages.", 2))[0].label).toBe("confirmed");
   });
 
+  it("an approximate budget is ONE Confirmed point quoting the approximation, rules-only and with AI", async () => {
+    const one = { label: "confirmed", claim: "Budget: about ₹40,000", quote: { text: "around ₹40,000" }, why: "The client gave an approximate figure." };
+    const text = "Need a website for my bakery. Budget around ₹40,000.";
+    expect(await dim(text, 7)).toMatchObject([one]);
+    for (const label of ["unclear", "confirmed"] as const)
+      expect(await dim(text, 7, async () => [{ dimension: 7, label, claim: "Budget is approximate", quote: "around ₹40,000" }]), label).toMatchObject([one]);
+    for (const [b, quote] of [["Budget approx. 40k", "approx. 40k"], ["Budget lagbhag 2 lakh", "lagbhag 2 lakh"], ["Budget ~₹40,000", "~₹40,000"], ["Budget roughly $500", "roughly $500"]])
+      expect(await dim(b, 7), b).toMatchObject([{ label: "confirmed", quote: { text: quote } }]);
+    // The approximation word after the amount gives the same single point.
+    expect(await dim("Need a website for my bakery. Budget ₹40,000 approx.", 7)).toMatchObject([{ ...one, quote: { text: "₹40,000 approx" } }]);
+    expect(
+      await dim("Budget ₹40,000 approx.", 7, async () => [{ dimension: 7, label: "unclear", claim: "Approximate", quote: "₹40,000 approx" }]),
+    ).toMatchObject([{ ...one, quote: { text: "₹40,000 approx" } }]);
+    // A hedge still wins, and approximate deadlines and counts stay Unclear.
+    for (const c of ["Website with ~10 pages.", "Website with approx 10 pages.", "Website with ~ 10 pages."])
+      expect((await dim(c, 2)).map((p) => p.label), c).toEqual(["unclear"]);
+    expect((await dim("Budget maybe around ₹40,000.", 7)).map((p) => p.label)).toEqual(["unclear"]);
+    expect((await dim("Around 10 pages, launch around 15 March 2027.", 2))[0].label).toBe("unclear");
+    expect((await dim("Around 10 pages, launch around 15 March 2027.", 6))[0].label).toBe("unclear");
+  });
+
+  it("thread: an approximate budget is one Confirmed point in its message, with AI too", async () => {
+    const t = "Need a website for my cafe with 5 pages\n\nBudget around ₹40,000";
+    const d7 = (r: Awaited<ReturnType<typeof analyzeInput>>) => r.points.filter((p) => p.dimension === 7);
+    const one = { label: "confirmed", message: 2, claim: "Budget: about ₹40,000", quote: { text: "around ₹40,000" } };
+    expect(d7(await analyzeInput(t, { plain: true }))).toMatchObject([one]);
+    const ai = await analyzeInput(t, { plain: true }, {
+      proposeThread: async () => [{ message: 2, dimension: 7, label: "unclear", claim: "Budget approximate", quote: "around ₹40,000" }],
+    });
+    expect(d7(ai)).toMatchObject([one]);
+  });
+
   it("thread: a hedged deadline in a later message is one Unclear point, rules-only and with AI", async () => {
     const t = "Need a website for my cafe with 5 pages\n\nDeadline shayad 10 January 2027, pakka nahi";
     const clause = "Deadline shayad 10 January 2027, pakka nahi";

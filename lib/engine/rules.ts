@@ -1,4 +1,4 @@
-import type { DimensionId, Point } from "../types";
+import type { DimensionId, Point, Quote } from "../types";
 import { DIM } from "../dimensions";
 import { GROUPS, LEXICON_SORTED, type VagueTerm } from "./lexicon";
 import { CONFLICT_PAIRS } from "./conflicts";
@@ -256,7 +256,13 @@ export function runRules(text: string): Point[] {
 
   for (const s of dropOverlaps(findAll(MONEY_RE, text))) {
     // Skip numbers that are really counts or dates ("50 products" never matches MONEY_RE without a unit).
-    points.push(point(7, "confirmed", `Budget: ${s.text}`, s));
+    // "around ₹40,000" is still a figure: one Confirmed point quoting the approximation word too.
+    const before = APPROX_BEFORE_RE.exec(text.slice(0, s.start))?.[0].length ?? 0;
+    const after = before ? 0 : (APPROX_AFTER_RE.exec(text.slice(s.end))?.[0].length ?? 0);
+    if (before || after) {
+      const [start, end] = [s.start - before, s.end + after];
+      points.push(point(7, "confirmed", `Budget: about ${s.text}`, { start, end, text: text.slice(start, end) }, { why: APPROX_MONEY_WHY }));
+    } else points.push(point(7, "confirmed", `Budget: ${s.text}`, s));
   }
 
   for (const s of dropOverlaps(findAll(AUDIENCE_RE, text))) {
@@ -314,14 +320,30 @@ export const UNCERTAINTY = [
   "pata nahi", "dekhte hain", "baad mein batayenge", "abhi decide nahi",
   "shayad", "pakka nahi", "confirm nahi", "sure nahi", "dekhenge",
 ];
-/** Approximation words: a hedge only right before a number, and only for counts and deadlines ("around ₹50,000" stays a Confirmed budget). */
+/** Approximation words: a hedge only right before a number, and only for counts and deadlines ("around ₹50,000" is a Confirmed approximate budget). */
 export const APPROX = ["around", "approx", "approximately", "roughly", "lagbhag"];
 const UNCERTAINTY_RE = phraseRegex(UNCERTAINTY);
+/** An approximation word (or "~") right before an amount: "around ₹40,000", "approx. 40k", "~$500". */
+const APPROX_BEFORE_RE = new RegExp(`(?:(?<![\\p{L}\\p{N}])(?:${APPROX.join("|")})\\.?|~)\\s*$`, "iu");
+/** …or right after it: "₹40,000 approx". */
+const APPROX_AFTER_RE = new RegExp(`^\\s*(?:${APPROX.join("|")})(?![\\p{L}\\p{N}])`, "iu");
+export const APPROX_MONEY_WHY = "The client gave an approximate figure.";
 const APPROX_DIMS = new Set<DimensionId>([2, 6]); // counts and deadlines
 const APPROX_RE = new RegExp(
-  `${phraseRegex(APPROX).source}(?=\\.?\\s*(?:\\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty)\\b))`,
+  `(?:${phraseRegex(APPROX).source}|~)(?=\\.?\\s*(?:\\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty)\\b))`,
   "giu",
 );
+/** Vague words and references ("modern", "like Swiggy") in `text`, offsets in `text`. */
+export const vagueWords = (text: string): Span[] => [...findVagueTerms(text), ...findAll(REFERENCE_RE, text)];
+
+/** True when a word that makes `unclear` Unclear (vague word, reference, hedge, approximation) sits on `confirmed`'s words. */
+export function triggerOn(unclear: Quote, confirmed: Quote): boolean {
+  const t = unclear.text;
+  return [...vagueWords(t), ...findAll(UNCERTAINTY_RE, t), ...findAll(APPROX_RE, t)].some(
+    (s) => unclear.start + s.start < confirmed.end && confirmed.start < unclear.start + s.end,
+  );
+}
+
 // Clause breaks; a comma between digits (₹50,000) is not one.
 const CLAUSE_BREAK_RE = /[.!?\n;:]|,(?!\d)|\s(?:but|and|lekin|par)\s/gi;
 

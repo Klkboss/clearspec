@@ -1,16 +1,17 @@
 # ClearSpec evaluation
 
-Run: 2026-12-16T18:48:59.296Z · set: requests (27 requests) · mode: AI + rules (gemma-4-26b-a4b-it), full-mode runs 25/27
+Run: 2026-12-16T19:52:44.268Z · set: requests (27 requests) · mode: AI + rules (gemma-4-26b-a4b-it), full AI runs 27/27
 
 | Metric | Result | Target |
 | --- | --- | --- |
 | Unsupported Confirmed points | 0 | 0 |
+| Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote | 0 | 0 |
 | Expected facts found as Confirmed | 100.0% (66/66) | ≥ 90% |
 | Vague-term recall | 100.0% (38/38) | ≥ 95% |
 | Missing precision (strict: Missing on a covered dimension is a false positive) | 1.00 (68/68) | — |
 | Missing recall | 0.94 (68/72) | — |
 | Missing F1, lenient (Round 2 metric) | 0.97 | F1 ≥ 0.85 |
-| Analysis time, mean / p95 / max | 1953 / 3681 / 5983 ms | p95 < 8 s |
+| Analysis time, mean / p95 / max | 1743 / 2773 / 3519 ms | p95 < 8 s |
 
 | # | Case | Mode | Readiness | Misses |
 | --- | --- | --- | --- | --- |
@@ -39,5 +40,5 @@ Run: 2026-12-16T18:48:59.296Z · set: requests (27 requests) · mode: AI + rules
 | 23 | Uncertainty: TBD stays in its own sentence | full | 4/12 | missing:d6 |
 | 24 | Uncertainty: will let you know | full | 3/12 | all passed |
 | 25 | Uncertainty: Hinglish 'shayad' / 'pakka nahi' make the deadline Unclear; 'around' before money keeps the budget Confirmed | full | 4/12 | all passed |
-| 26 | Uncertainty: 'around' / 'roughly' + number is Unclear for a count and a date, Confirmed for a budget; 'around' + place is not a hedge | rules-only | 3/12 | all passed |
-| 27 | Uncertainty: English hedges 'probably', 'ideally', 'subject to change' | rules-only | 2/12 | all passed |
+| 26 | Uncertainty: 'around' / 'roughly' + number is Unclear for a count and a date, Confirmed for a budget; 'around' + place is not a hedge | full | 3/12 | all passed |
+| 27 | Uncertainty: English hedges 'probably', 'ideally', 'subject to change' | full | 2/12 | all passed |

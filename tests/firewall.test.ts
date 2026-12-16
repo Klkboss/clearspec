@@ -117,8 +117,27 @@ describe("pipeline", () => {
     });
     const d1 = r.points.filter((p) => p.dimension === 1);
     expect(d1.find((p) => p.label === "confirmed")?.quote?.text).toBe("website");
-    expect(d1.some((p) => p.label === "unclear" && p.source === "llm")).toBe(true);
+    const doubt = d1.find((p) => p.label === "unclear" && p.source === "llm");
+    expect(doubt?.why).toBe("“modern” is not defined."); // names the word that makes it differ from “website”
     expect(r.questions.some((q) => q.dimension === 1)).toBe(true);
+  });
+  it("an LLM Unclear point on the very words of a rules fact, with no vague word in them, is dropped", async () => {
+    const r = await analyze("cheap ecommerce store urgently needed, 50 products", {
+      propose: async () => [{ dimension: 1, label: "unclear", claim: "Store type unclear", quote: "ecommerce store" }],
+    });
+    expect(r.points.filter((p) => p.dimension === 1).map((p) => [p.label, p.quote?.text])).toEqual([["confirmed", "ecommerce store"]]);
+  });
+  it("an LLM Unclear point whose vague word sits on the rules fact's words wins", async () => {
+    const r = await analyze("We need a website. 10 pages, simple and clean.", {
+      propose: async () => [{ dimension: 2, label: "unclear", claim: "Page count with vague scope", quote: "10 pages, simple" }],
+    });
+    // "10 pages" stays Confirmed: "simple" is outside it.
+    expect(r.points.filter((p) => p.dimension === 2 && p.quote?.text === "10 pages").map((p) => p.label)).toEqual(["confirmed"]);
+    // "We will provide" (who exactly?) sits inside the rules' content fact, so the AI's doubt wins there.
+    const r2 = await analyze("Bakery website. We will provide all copy.", {
+      propose: async () => [{ dimension: 4, label: "unclear", claim: "Content owner unclear", quote: "We will provide all copy" }],
+    });
+    expect(r2.points.filter((p) => p.dimension === 4).map((p) => p.label)).toEqual(["unclear"]);
   });
   it("a rules Unclear point still beats an overlapping LLM Confirmed one", async () => {
     const r = await analyze("Need it before Diwali", {

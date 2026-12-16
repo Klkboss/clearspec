@@ -1,5 +1,6 @@
 import type { DimensionId, Point, Question } from "../types";
 import { DIM, DIMENSIONS } from "../dimensions";
+import { APPROX_MONEY_WHY, triggerOn, vagueWords } from "../engine/rules";
 
 const width = (p: Point) => p.quote!.end - p.quote!.start;
 const overlaps = (a: Point, b: Point) =>
@@ -11,8 +12,10 @@ const overlaps = (a: Point, b: Point) =>
  *   A hedged value (`hedged`: ids markUncertain turned from Confirmed to Unclear) is never listed twice: the pair
  *   ("Hosting" + "Hosting, not sure yet") keeps the wider quote and the hedge reason.
  * - Same dimension + overlapping quote + different labels: Unclear wins. When in doubt, ask.
- *   Exception: a rules-Confirmed fact (exact words matched by code) is kept next to an LLM Unclear point;
- *   the dimension stays open, so the question is still asked.
+ *   Exception: a rules-Confirmed fact (exact words matched by code) whose words hold none of the LLM Unclear
+ *   point's vague words or hedges. On the same words the LLM's doubt is dropped; on a wider phrase
+ *   ("website" vs "Build a modern website") both stay and the Unclear point names its vague word.
+ * - An approximate budget from the rules ("around ₹40,000") replaces any overlapping LLM point: one Confirmed point.
  */
 export function mergePoints(rules: Point[], llm: Point[], hedged = new Set<string>()): Point[] {
   const all = [...rules, ...llm];
@@ -24,6 +27,13 @@ export function mergePoints(rules: Point[], llm: Point[], hedged = new Set<strin
       if (drop.has(a.id) || drop.has(b.id)) continue;
       if (a.dimension !== b.dimension || !overlaps(a, b)) continue;
       if (a.conflictWith || b.conflictWith) continue; // conflicts are always kept
+      // An approximate budget ("around ₹40,000") is one Confirmed point; the AI's reading of the same words is dropped.
+      const approx = [a, b].find((p) => p.source === "rules" && p.label === "confirmed" && p.why === APPROX_MONEY_WHY);
+      const other = approx === a ? b : a;
+      if (approx && other.source === "llm") {
+        drop.add(other.id);
+        continue;
+      }
       if (a.label === b.label) {
         const keepLlm = a.label === "confirmed";
         let loser = keepLlm ? (a.source === "llm" ? b : a) : a.source === "rules" ? b : a;
@@ -38,8 +48,18 @@ export function mergePoints(rules: Point[], llm: Point[], hedged = new Set<strin
       } else {
         const confirmed = a.label === "confirmed" ? a : b;
         const unclear = confirmed === a ? b : a;
-        // A fact the rules engine matched deterministically stays; the LLM's doubt is kept as its own open question.
-        if (confirmed.source === "rules" && unclear.source === "llm") continue;
+        // A fact the rules engine matched deterministically stays unless the LLM's doubt points at a vague word or hedge
+        // inside it. Same words and no such word: the doubt is dropped. A wider phrase: kept, naming its vague word.
+        if (confirmed.source === "rules" && unclear.source === "llm" && !triggerOn(unclear.quote!, confirmed.quote!)) {
+          const cq = confirmed.quote!;
+          const uq = unclear.quote!;
+          if (cq.start === uq.start && cq.end === uq.end) drop.add(unclear.id);
+          else {
+            const named = vagueWords(uq.text).filter((s) => !(cq.start <= uq.start + s.start && uq.start + s.end <= cq.end)).map((s) => `“${s.text}”`);
+            if (named.length) unclear.why = `${named.join(" and ")} ${named.length > 1 ? "are" : "is"} not defined.`;
+          }
+          continue;
+        }
         drop.add(confirmed.id);
       }
     }

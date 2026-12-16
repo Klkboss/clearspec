@@ -12,6 +12,13 @@
  *  - missing (strict) precision / recall: a Missing point on a dimension the request covers
  *    (any gold confirm/unclear entry sits on it) is a false positive
  *  - missing (lenient) F1: the Round 2 metric; false positive = Confirmed on an expected-Missing dimension
+ *  - label clashes (all three harnesses): two points on the same dimension with different labels and identical quotes,
+ *    or an Unclear point whose vague word / hedge / approximation sits on a Confirmed point's words
+ *    (Confirmed "₹40,000" vs Unclear "around ₹40,000"; NOT "website" vs "Build a modern website").
+ *    Must be 0 in rules mode; reported in AI mode.
+ *
+ * AI mode runs cases one at a time with a short pause; a case whose AI step hit a rate limit (429) is re-run
+ * after the provider's Retry-After, up to 3 tries, so every case reaches the model ("full AI runs n/n").
  *
  * Brief Audit sets (cases with a "brief", e.g. eval/audit.json) get their own metrics; see runAudit.
  * Thread sets (cases with a "thread", e.g. eval/threads.json) too; see runThreads.
@@ -23,6 +30,8 @@ import { analyze } from "../lib/analyze";
 import { auditWithLlm, extractThreadWithLlm, extractWithLlm, llmConfigFromEnv } from "../lib/llm/extract";
 import { auditBrief } from "../lib/audit";
 import { analyzeInput } from "../lib/thread/analyze";
+import { triggerOn } from "../lib/engine/rules";
+import { setTimeout as sleep } from "node:timers/promises";
 import type { AnalysisResult, AuditLabel, Point } from "../lib/types";
 
 /** A gold fact or vague phrase and the dimension it sits on. Plain strings are unlabelled. */
@@ -73,6 +82,41 @@ async function main() {
 
 type Cfg = NonNullable<ReturnType<typeof llmConfigFromEnv>>;
 
+/** Points with a clashing partner: same dimension, different label, and identical quotes or the Unclear point's trigger on the Confirmed words. */
+function labelClashes(points: Point[]): Point[] {
+  const q = points.filter((p) => p.quote && p.label !== "missing");
+  const same = (a: Point, b: Point) => a.quote!.start === b.quote!.start && a.quote!.end === b.quote!.end;
+  const on = (u: Point, c: Point) => u.label === "unclear" && c.label === "confirmed" && triggerOn(u.quote!, c.quote!);
+  return q.filter((a) => q.some((b) => b.dimension === a.dimension && b.label !== a.label && (same(a, b) || on(a, b) || on(b, a))));
+}
+
+// Rate limits: the last 429 seen by a guarded AI call, and the case-level retry around it.
+let rateLimitedMs: number | undefined;
+const guard =
+  <A extends unknown[], T>(f: (...a: A) => Promise<T>) =>
+  async (...a: A): Promise<T> => {
+    try {
+      return await f(...a);
+    } catch (e) {
+      const { status, retryAfterMs } = e as { status?: number; retryAfterMs?: number };
+      if (status === 429) rateLimitedMs = retryAfterMs ?? 10_000;
+      throw e;
+    }
+  };
+async function runCase<R extends { mode: string }>(cfg: Cfg | undefined, go: () => Promise<R>): Promise<R> {
+  for (let attempt = 1; ; attempt++) {
+    rateLimitedMs = undefined;
+    const r = await go();
+    if (!cfg) return r;
+    await sleep(1000); // a short pause between AI calls
+    if (r.mode === "full" || rateLimitedMs === undefined || attempt >= 3) return r;
+    console.error(`  rate limited; retrying in ${Math.ceil(rateLimitedMs / 1000)} s (try ${attempt + 1}/3)`);
+    await sleep(Math.min(rateLimitedMs, 60_000));
+  }
+}
+const clashText = (ps: Point[]) => ps.map((p) => `clash: d${p.dimension} ${p.label} “${p.quote!.text}”`);
+const clashRow = (n: number) => `| Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote | ${n} | 0 |`;
+
 const pct = (a: number, b: number) => `${((100 * a) / Math.max(1, b)).toFixed(1)}%`;
 function timing(times: number[]) {
   const sorted = [...times].sort((a, b) => a - b);
@@ -84,10 +128,10 @@ function save(mode: string, summary: string) {
   writeFileSync(new URL(`./results/${setName}-${mode}.md`, import.meta.url), summary);
 }
 const modeLine = (cfg: Cfg | undefined, full: number, n: number) =>
-  cfg ? `AI + rules (${cfg.model}${cfg.reasoningEffort ? `, reasoning_effort=${cfg.reasoningEffort}` : ""}), full-mode runs ${full}/${n}` : "rules-only";
+  cfg ? `AI + rules (${cfg.model}${cfg.reasoningEffort ? `, reasoning_effort=${cfg.reasoningEffort}` : ""}), full AI runs ${full}/${n}` : "rules-only";
 
 async function run(mode: "rules" | "ai", cfg?: Cfg) {
-  let unsupported = 0;
+  let unsupported = 0, clashes = 0;
   let confirmHit = 0, confirmTotal = 0;
   let vagueHit = 0, vagueTotal = 0;
   let tp = 0, fp = 0, fn = 0, strictFp = 0;
@@ -96,7 +140,7 @@ async function run(mode: "rules" | "ai", cfg?: Cfg) {
   const rows: string[] = [];
 
   for (const c of cases) {
-    const r = await analyze(c.text, cfg ? { propose: (t) => extractWithLlm(cfg, t) } : {});
+    const r = await runCase(cfg, () => analyze(c.text, cfg ? { propose: guard((t) => extractWithLlm(cfg, t)) } : {}));
     times.push(r.elapsedMs);
     if (r.mode === "full") fullModeRuns++;
 
@@ -104,7 +148,9 @@ async function run(mode: "rules" | "ai", cfg?: Cfg) {
     for (const p of confirmed) if (!p.quote || r.original.slice(p.quote.start, p.quote.end) !== p.quote.text) unsupported++;
 
     const confirmedQuotes = confirmed.map((p) => norm(p.quote?.text ?? ""));
-    const misses: string[] = [];
+    const clash = labelClashes(r.points);
+    clashes += clash.length;
+    const misses: string[] = clashText(clash);
     for (const f of c.confirm.map(goldText)) {
       confirmTotal++;
       if (confirmedQuotes.some((q) => q.includes(norm(f)) || norm(f).includes(q) && q.length > 2)) confirmHit++;
@@ -153,6 +199,7 @@ async function run(mode: "rules" | "ai", cfg?: Cfg) {
     `| Metric | Result | Target |`,
     `| --- | --- | --- |`,
     `| Unsupported Confirmed points | ${unsupported} | 0 |`,
+    clashRow(clashes),
     `| Expected facts found as Confirmed | ${pct(confirmHit, confirmTotal)} (${confirmHit}/${confirmTotal}) | ≥ 90% |`,
     `| Vague-term recall | ${pct(vagueHit, vagueTotal)} (${vagueHit}/${vagueTotal}) | ≥ 95% |`,
     `| Missing precision (strict: Missing on a covered dimension is a false positive) | ${strictPrecision.toFixed(2)} (${tp}/${tp + strictFp}) | — |`,
@@ -171,6 +218,7 @@ async function run(mode: "rules" | "ai", cfg?: Cfg) {
   // CI gate: the firewall invariant and the quality targets.
   const failed = [
     unsupported > 0 && "unsupported Confirmed points",
+    mode === "rules" && clashes > 0 && "label clashes",
     confirmHit / confirmTotal < 0.9 && "confirm recall < 90%",
     vagueHit / vagueTotal < 0.95 && "vague recall < 95%",
     f1 < 0.85 && "missing F1 < 0.85",
@@ -201,19 +249,22 @@ async function runAudit(mode: "rules" | "ai", cfg?: Cfg) {
   const set: AuditCase[] = raw;
   const LABELS = ["supported", "assumed", "contradicted", "none"] as const;
   const confusion = Object.fromEntries(LABELS.slice(0, 3).map((g) => [g, Object.fromEntries(LABELS.map((p) => [p, 0]))])) as Record<AuditLabel, Record<string, number>>;
-  let unverified = 0, falseSupported = 0, caught = 0, toCatch = 0, contraHit = 0, contraTotal = 0, supHit = 0, supTotal = 0, evOk = 0, evTotal = 0, correct = 0, total = 0;
+  let clashes = 0, unverified = 0, falseSupported = 0, caught = 0, toCatch = 0, contraHit = 0, contraTotal = 0, supHit = 0, supTotal = 0, evOk = 0, evTotal = 0, correct = 0, total = 0;
   const times: number[] = [];
   let fullModeRuns = 0;
   const rows: string[] = [];
 
   for (const c of set) {
-    const r = await auditBrief(c.request, c.brief, cfg ? { propose: (q, lines) => auditWithLlm(cfg, q, lines) } : {});
+    const r = await runCase(cfg, () => auditBrief(c.request, c.brief, cfg ? { propose: guard((q, lines) => auditWithLlm(cfg, q, lines)) } : {}));
     times.push(r.elapsedMs);
     if (r.mode === "full") fullModeRuns++;
     for (const it of r.items)
       if ((it.label === "supported" || it.label === "contradicted") && (!it.quotes.length || it.quotes.some((q) => r.request.slice(q.start, q.end) !== q.text))) unverified++;
 
-    const misses: string[] = [];
+    // The audit reads the request with the rules-only analysis (also in AI mode); its points must not clash either.
+    const clash = labelClashes((await analyze(c.request)).points);
+    clashes += clash.length;
+    const misses: string[] = clashText(clash);
     for (const g of c.items) {
       const ms = c.brief.indexOf(g.match);
       if (ms < 0) throw new Error(`case ${c.id}: "${g.match}" is not in the brief`);
@@ -256,6 +307,7 @@ async function runAudit(mode: "rules" | "ai", cfg?: Cfg) {
     `| Metric | Result | Target |`,
     `| --- | --- | --- |`,
     `| Supported/Contradicted lines without a verified request quote | ${unverified} | 0 |`,
+    `| Request analysis label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote | ${clashes} | 0 |`,
     `| False Supported (gold Assumed/Contradicted marked Supported) | ${falseSupported} | 0 |`,
     `| Assumption catch rate (gold Assumed/Contradicted marked Assumed or Contradicted) | ${pct(caught, toCatch)} (${caught}/${toCatch}) | ≥ 95% |`,
     `| Contradiction recall | ${pct(contraHit, contraTotal)} (${contraHit}/${contraTotal}) | — |`,
@@ -277,6 +329,7 @@ async function runAudit(mode: "rules" | "ai", cfg?: Cfg) {
 
   const failed = [
     unverified > 0 && "unverified Supported/Contradicted lines",
+    mode === "rules" && clashes > 0 && "label clashes",
     falseSupported > 0 && "false Supported lines",
     caught / toCatch < 0.95 && "catch rate < 95%",
     p95 > 15000 && "p95 > 15 s",
@@ -310,17 +363,21 @@ interface ThreadCase {
 
 async function runThreads(mode: "rules" | "ai", cfg?: Cfg) {
   const set: ThreadCase[] = raw;
-  let unsupported = 0, leaks = 0, splitOk = 0, factTotal = 0, found = 0, provOk = 0, statusOk = 0;
+  let clashes = 0, unsupported = 0, leaks = 0, splitOk = 0, factTotal = 0, found = 0, provOk = 0, statusOk = 0;
   let supTotal = 0, supOk = 0, supPred = 0, falseSup = 0, hedgeTotal = 0, hedgeOk = 0, agreeTotal = 0, agreeOk = 0, notFactHits = 0;
   const times: number[] = [];
   let fullModeRuns = 0;
   const rows: string[] = [];
 
   for (const c of set) {
-    const r: AnalysisResult = await analyzeInput(c.thread, { plain: c.toggle, client: c.client }, cfg ? { proposeThread: (m) => extractThreadWithLlm(cfg, m) } : {});
+    const r: AnalysisResult = await runCase(cfg, () =>
+      analyzeInput(c.thread, { plain: c.toggle, client: c.client }, cfg ? { proposeThread: guard((m) => extractThreadWithLlm(cfg, m)) } : {}),
+    );
     times.push(r.elapsedMs);
     if (r.mode === "full") fullModeRuns++;
-    const misses: string[] = [];
+    const clash = labelClashes(r.points);
+    clashes += clash.length;
+    const misses: string[] = clashText(clash);
     const msgs = r.thread?.messages ?? [];
     const pts = r.points.filter((p) => p.label !== "missing" && p.quote);
 
@@ -391,6 +448,7 @@ async function runThreads(mode: "rules" | "ai", cfg?: Cfg) {
     `| Metric | Result | Target |`,
     `| --- | --- | --- |`,
     `| Unsupported Confirmed points | ${unsupported} | 0 |`,
+    clashRow(clashes),
     `| Facts from provider messages that the client did not acknowledge | ${leaks} (gold “not facts” hit: ${notFactHits}) | 0 |`,
     `| Threads split correctly (message count, senders, times) | ${pct(splitOk, set.length)} (${splitOk}/${set.length}) | 100% |`,
     `| Provenance: found facts attributed to the right message, exact offsets | ${pct(provOk, found)} (${provOk}/${found}) | 100% |`,
@@ -411,6 +469,7 @@ async function runThreads(mode: "rules" | "ai", cfg?: Cfg) {
 
   const failed = [
     unsupported > 0 && "unsupported Confirmed points",
+    mode === "rules" && clashes > 0 && "label clashes",
     leaks > 0 && "provider facts",
     splitOk < set.length && "split errors",
     provOk < found && "provenance errors",
