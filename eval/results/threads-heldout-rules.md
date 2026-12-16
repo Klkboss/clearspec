@@ -1,6 +1,6 @@
 # ClearSpec thread evaluation
 
-Run: 2026-12-15T20:13:38.273Z · set: threads-heldout (8 threads, 47 gold facts) · mode: rules-only
+Run: 2026-12-16T18:56:00.814Z · set: threads-heldout (8 threads, 47 gold facts) · mode: rules-only
 
 | Metric | Result | Target |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Run: 2026-12-15T20:13:38.273Z · set: threads-heldout (8 threads, 47 gold facts)
 | Acknowledged proposals found as Unclear, agreed in the right message | 77.8% (7/9) | — |
 | Gold facts found (any label) | 80.9% (38/47) | — |
 | Status accuracy (gold label and link) | 80.9% (38/47) | — |
-| Thread analysis time, mean / p95 / max | 29 / 136 / 136 ms | p95 < 20 s |
+| Thread analysis time, mean / p95 / max | 76 / 315 / 315 ms | p95 < 20 s |
 
 | # | Case | Mode | Messages | Misses |
 | --- | --- | --- | --- | --- |

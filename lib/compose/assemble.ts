@@ -1,17 +1,20 @@
 import type { DimensionId, Point, Question } from "../types";
 import { DIM, DIMENSIONS } from "../dimensions";
 
+const width = (p: Point) => p.quote!.end - p.quote!.start;
 const overlaps = (a: Point, b: Point) =>
   !!a.quote && !!b.quote && a.quote.start < b.quote.end && b.quote.start < a.quote.end;
 
 /**
  * Merges rule-based and LLM points.
  * - Same dimension + overlapping quote + same label: keep one (rules for Unclear, LLM for Confirmed: its claim reads better).
+ *   A hedged value (`hedged`: ids markUncertain turned from Confirmed to Unclear) is never listed twice: the pair
+ *   ("Hosting" + "Hosting, not sure yet") keeps the wider quote and the hedge reason.
  * - Same dimension + overlapping quote + different labels: Unclear wins. When in doubt, ask.
  *   Exception: a rules-Confirmed fact (exact words matched by code) is kept next to an LLM Unclear point;
  *   the dimension stays open, so the question is still asked.
  */
-export function mergePoints(rules: Point[], llm: Point[]): Point[] {
+export function mergePoints(rules: Point[], llm: Point[], hedged = new Set<string>()): Point[] {
   const all = [...rules, ...llm];
   const drop = new Set<string>();
   for (let i = 0; i < all.length; i++) {
@@ -23,8 +26,11 @@ export function mergePoints(rules: Point[], llm: Point[]): Point[] {
       if (a.conflictWith || b.conflictWith) continue; // conflicts are always kept
       if (a.label === b.label) {
         const keepLlm = a.label === "confirmed";
-        const loser = keepLlm ? (a.source === "llm" ? b : a) : a.source === "rules" ? b : a;
+        let loser = keepLlm ? (a.source === "llm" ? b : a) : a.source === "rules" ? b : a;
+        const hedge = hedged.has(a.id) ? a : hedged.has(b.id) ? b : undefined;
+        if (hedge && width(a) !== width(b)) loser = width(a) > width(b) ? b : a;
         const winner = loser === a ? b : a;
+        if (hedge) winner.why = hedge.why;
         // Keep the deterministic vague-term question if the winner lacks one.
         if (!winner.question && loser.question) winner.question = loser.question;
         if (!winner.vagueTerm && loser.vagueTerm) winner.vagueTerm = loser.vagueTerm;

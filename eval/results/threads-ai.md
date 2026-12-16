@@ -1,20 +1,20 @@
 # ClearSpec thread evaluation
 
-Run: 2026-12-15T20:11:06.919Z · set: threads (14 threads, 78 gold facts) · mode: AI + rules (gemma-4-26b-a4b-it), full-mode runs 14/14
+Run: 2026-12-16T18:53:04.067Z · set: threads (16 threads, 87 gold facts) · mode: AI + rules (gemma-4-26b-a4b-it), full-mode runs 16/16
 
 | Metric | Result | Target |
 | --- | --- | --- |
 | Unsupported Confirmed points | 0 | 0 |
 | Facts from provider messages that the client did not acknowledge | 0 (gold “not facts” hit: 0) | 0 |
-| Threads split correctly (message count, senders, times) | 100.0% (14/14) | 100% |
-| Provenance: found facts attributed to the right message, exact offsets | 100.0% (76/76) | 100% |
+| Threads split correctly (message count, senders, times) | 100.0% (16/16) | 100% |
+| Provenance: found facts attributed to the right message, exact offsets | 100.0% (85/85) | 100% |
 | False supersessions (Superseded on a fact the client did not replace) | 0 of 5 | 0 |
 | Supersession recall (gold superseded facts marked Superseded, linked to the newer fact) | 100.0% (5/5) | — |
-| Hedge recall (earlier value Unclear, linked to the later hedge) | 66.7% (2/3) | — |
+| Hedge recall (earlier value Unclear, linked to the later hedge) | 75.0% (3/4) | — |
 | Acknowledged proposals found as Unclear, agreed in the right message | 80.0% (8/10) | — |
-| Gold facts found (any label) | 97.4% (76/78) | — |
-| Status accuracy (gold label and link) | 96.2% (75/78) | — |
-| Thread analysis time, mean / p95 / max | 2509 / 6630 / 6630 ms | p95 < 20 s |
+| Gold facts found (any label) | 97.7% (85/87) | — |
+| Status accuracy (gold label and link) | 96.6% (84/87) | — |
+| Thread analysis time, mean / p95 / max | 2239 / 3977 / 3977 ms | p95 < 20 s |
 
 | # | Case | Mode | Messages | Misses |
 | --- | --- | --- | --- | --- |
@@ -32,3 +32,5 @@ Run: 2026-12-15T20:11:06.919Z · set: threads (14 threads, 78 gold facts) · mod
 | 12 | mm/dd/yy bracket without seconds, U+202F; 'Change the go-live to' supersedes the date; a later vague budget does not supersede the amount, both become Unclear | full | 5 | all passed |
 | 13 | The provider writes first, so the client must be picked explicitly (the default would choose the provider); multi-line message keeps its continuation lines; 'yes' acknowledges a provider question | full | 5 | not found: “user logins” |
 | 14 | Hinglish plain thread (toggle on); a later hedged count ('shayad', 'abhi decide nahi') does not supersede, both become Unclear | full | 3 | “30 products” unclear→confirmed |
+| 15 | Plain thread (toggle on); a hedged Hinglish deadline ('shayad', 'pakka nahi') is Unclear only; 'around' before money keeps the budget Confirmed | full | 3 | all passed |
+| 16 | Hinglish plain thread (toggle on); a later approximate count ('lagbhag 12 pages') does not supersede, both become Unclear; 'around' + date and 'sure nahi' are hedges | full | 3 | all passed |
