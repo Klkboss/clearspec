@@ -1,6 +1,6 @@
 # ClearSpec evaluation
 
-Run: 2026-12-15T16:07:18.895Z · set: heldout (20 requests) · mode: rules-only
+Run: 2026-12-16T18:55:13.928Z · set: heldout (20 requests) · mode: rules-only
 
 | Metric | Result | Target |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Run: 2026-12-15T16:07:18.895Z · set: heldout (20 requests) · mode: rules-only
 | Missing precision (strict: Missing on a covered dimension is a false positive) | 0.70 (46/66) | — |
 | Missing recall | 1.00 (46/46) | — |
 | Missing F1, lenient (Round 2 metric) | 1.00 | F1 ≥ 0.85 |
-| Analysis time, mean / p95 / max | 18 / 126 / 138 ms | p95 < 8 s |
+| Analysis time, mean / p95 / max | 23 / 160 / 177 ms | p95 < 8 s |
 
 | # | Case | Mode | Readiness | Misses |
 | --- | --- | --- | --- | --- |

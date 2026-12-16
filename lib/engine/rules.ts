@@ -310,20 +310,32 @@ export function findConflicts(text: string, existing: Point[], accept: (a: Span,
 /** Phrases that mean the client has not decided yet (English + Hinglish). */
 export const UNCERTAINTY = [
   "not sure", "not sure yet", "maybe", "tbd", "to be decided", "will decide", "will let you know", "not decided",
+  "might", "probably", "perhaps", "tentative", "tentatively", "i think", "ideally", "hopefully", "subject to change",
   "pata nahi", "dekhte hain", "baad mein batayenge", "abhi decide nahi",
+  "shayad", "pakka nahi", "confirm nahi", "sure nahi", "dekhenge",
 ];
+/** Approximation words: a hedge only right before a number, and only for counts and deadlines ("around ₹50,000" stays a Confirmed budget). */
+export const APPROX = ["around", "approx", "approximately", "roughly", "lagbhag"];
 const UNCERTAINTY_RE = phraseRegex(UNCERTAINTY);
+const APPROX_DIMS = new Set<DimensionId>([2, 6]); // counts and deadlines
+const APPROX_RE = new RegExp(
+  `${phraseRegex(APPROX).source}(?=\\.?\\s*(?:\\d|(?:one|two|three|four|five|six|seven|eight|nine|ten|twelve|fifteen|twenty)\\b))`,
+  "giu",
+);
 // Clause breaks; a comma between digits (₹50,000) is not one.
 const CLAUSE_BREAK_RE = /[.!?\n;:]|,(?!\d)|\s(?:but|and|lekin|par)\s/gi;
 
 /**
  * Any point whose clause contains an uncertainty phrase becomes Unclear: "Deadline TBD, budget ₹50,000"
  * hedges only the deadline. A hedge in a clause with no Confirmed fact ("Hosting, not sure yet") qualifies
- * the clause before it in the same sentence. Runs on requests and client replies alike.
+ * the clause before it in the same sentence. "around 10 pages" hedges only the count or date it sits on.
+ * Runs on requests and client replies alike.
  */
 export function markUncertain(text: string, points: Point[]): Point[] {
   const hedges = findAll(UNCERTAINTY_RE, text);
-  if (!hedges.length) return points;
+  // Where the number after each "around" starts.
+  const approx = findAll(APPROX_RE, text).map((h) => ({ text: h.text, at: h.end + text.slice(h.end).search(/[^\s.]/) }));
+  if (!hedges.length && !approx.length) return points;
   const breaks = findAll(CLAUSE_BREAK_RE, text);
   const clauses = [0, ...breaks.map((b) => b.end)].map((start, i) => ({ start, end: breaks[i]?.start ?? text.length }));
   const overlaps = (p: Point, c: { start: number; end: number }) => !!p.quote && p.quote.start < c.end && c.start < p.quote.end;
@@ -337,8 +349,12 @@ export function markUncertain(text: string, points: Point[]): Point[] {
   return points.map((p) => {
     if (!p.quote || p.label === "missing") return p;
     const i = [...hedged.keys()].find((k) => overlaps(p, clauses[k]));
-    if (i === undefined) return p;
-    const why = `The client wrote “${hedged.get(i)}”, so this is not decided yet.`;
+    const a = APPROX_DIMS.has(p.dimension) ? approx.find((h) => p.quote!.start <= h.at && h.at < p.quote!.end) : undefined;
+    if (i === undefined && !a) return p;
+    const why =
+      i !== undefined
+        ? `The client wrote “${hedged.get(i)}”, so this is not decided yet.`
+        : `The client wrote “${a!.text}”, so this is an estimate, not a fixed value.`;
     return p.label === "confirmed" ? { ...p, label: "unclear", why } : { ...p, why: p.why ?? why };
   });
 }

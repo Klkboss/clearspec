@@ -316,5 +316,46 @@
     ],
     "notFacts": [],
     "tests": "Hinglish plain thread (toggle on); a later hedged count ('shayad', 'abhi decide nahi') does not supersede, both become Unclear"
+  },
+  {
+    "id": 15,
+    "format": "plain",
+    "toggle": true,
+    "client": null,
+    "thread": "Need a website for my yoga studio with 5 pages\n\nBudget around ₹40,000\n\nDeadline shayad 10 January 2027, pakka nahi",
+    "messages": [
+      { "sender": null, "time": null },
+      { "sender": null, "time": null },
+      { "sender": null, "time": null }
+    ],
+    "facts": [
+      { "text": "website", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "5 pages", "dimension": 2, "message": 1, "status": "confirmed" },
+      { "text": "₹40,000", "dimension": 7, "message": 2, "status": "confirmed" },
+      { "text": "10 January 2027", "dimension": 6, "message": 3, "status": "unclear" }
+    ],
+    "notFacts": [],
+    "tests": "Plain thread (toggle on); a hedged Hinglish deadline ('shayad', 'pakka nahi') is Unclear only; 'around' before money keeps the budget Confirmed"
+  },
+  {
+    "id": 16,
+    "format": "plain",
+    "toggle": true,
+    "client": null,
+    "thread": "Mujhe bakery ke liye website chahiye, 8 pages\n\nAb lagbhag 12 pages chahiye, launch around 20 March 2027\n\nHosting abhi sure nahi",
+    "messages": [
+      { "sender": null, "time": null },
+      { "sender": null, "time": null },
+      { "sender": null, "time": null }
+    ],
+    "facts": [
+      { "text": "website", "dimension": 1, "message": 1, "status": "confirmed" },
+      { "text": "8 pages", "dimension": 2, "message": 1, "status": "unclear", "conflictWith": "12 pages" },
+      { "text": "12 pages", "dimension": 2, "message": 2, "status": "unclear" },
+      { "text": "20 March 2027", "dimension": 6, "message": 2, "status": "unclear" },
+      { "text": "Hosting", "dimension": 10, "message": 3, "status": "unclear" }
+    ],
+    "notFacts": [],
+    "tests": "Hinglish plain thread (toggle on); a later approximate count ('lagbhag 12 pages') does not supersede, both become Unclear; 'around' + date and 'sure nahi' are hedges"
   }
 ]

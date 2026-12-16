@@ -1,16 +1,16 @@
 # ClearSpec evaluation
 
-Run: 2026-12-15T20:06:06.742Z · set: requests (24 requests) · mode: rules-only
+Run: 2026-12-16T18:47:42.753Z · set: requests (27 requests) · mode: rules-only
 
 | Metric | Result | Target |
 | --- | --- | --- |
 | Unsupported Confirmed points | 0 | 0 |
-| Expected facts found as Confirmed | 100.0% (58/58) | ≥ 90% |
-| Vague-term recall | 100.0% (31/31) | ≥ 95% |
-| Missing precision (strict: Missing on a covered dimension is a false positive) | 0.98 (57/58) | — |
-| Missing recall | 0.97 (57/59) | — |
-| Missing F1, lenient (Round 2 metric) | 0.98 | F1 ≥ 0.85 |
-| Analysis time, mean / p95 / max | 20 / 167 / 175 ms | p95 < 8 s |
+| Expected facts found as Confirmed | 100.0% (66/66) | ≥ 90% |
+| Vague-term recall | 100.0% (38/38) | ≥ 95% |
+| Missing precision (strict: Missing on a covered dimension is a false positive) | 0.99 (70/71) | — |
+| Missing recall | 0.97 (70/72) | — |
+| Missing F1, lenient (Round 2 metric) | 0.99 | F1 ≥ 0.85 |
+| Analysis time, mean / p95 / max | 34 / 307 / 364 ms | p95 < 8 s |
 
 | # | Case | Mode | Readiness | Misses |
 | --- | --- | --- | --- | --- |
@@ -38,3 +38,6 @@ Run: 2026-12-15T20:06:06.742Z · set: requests (24 requests) · mode: rules-only
 | 22 | Uncertainty: Hinglish hedges | rules-only | 2/12 | all passed |
 | 23 | Uncertainty: TBD stays in its own sentence | rules-only | 4/12 | all passed |
 | 24 | Uncertainty: will let you know | rules-only | 3/12 | all passed |
+| 25 | Uncertainty: Hinglish 'shayad' / 'pakka nahi' make the deadline Unclear; 'around' before money keeps the budget Confirmed | rules-only | 4/12 | all passed |
+| 26 | Uncertainty: 'around' / 'roughly' + number is Unclear for a count and a date, Confirmed for a budget; 'around' + place is not a hedge | rules-only | 3/12 | all passed |
+| 27 | Uncertainty: English hedges 'probably', 'ideally', 'subject to change' | rules-only | 2/12 | all passed |

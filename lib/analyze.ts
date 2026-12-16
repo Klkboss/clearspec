@@ -41,7 +41,11 @@ export async function analyze(input: string, opts: AnalyzeOptions = {}): Promise
     }
   }
 
-  const points = addMissing(markUncertain(original, mergePoints(rulePoints, llmPoints)))
+  // Hedges are read before the merge, so a hedged value and the AI's overlapping doubt become one Unclear point.
+  const proposed = [...rulePoints, ...llmPoints];
+  const marked = markUncertain(original, proposed);
+  const hedged = new Set(marked.filter((p, i) => p.label !== proposed[i].label).map((p) => p.id));
+  const points = addMissing(mergePoints(marked.slice(0, rulePoints.length), marked.slice(rulePoints.length), hedged))
     .map((p) => (p.quote ? { ...p, quote: trimQuote(p.quote) } : p))
     .sort(
     (a, b) => a.dimension - b.dimension || (a.quote?.start ?? 1e9) - (b.quote?.start ?? 1e9),

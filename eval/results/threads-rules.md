@@ -1,20 +1,20 @@
 # ClearSpec thread evaluation
 
-Run: 2026-12-15T20:06:10.549Z · set: threads (14 threads, 78 gold facts) · mode: rules-only
+Run: 2026-12-16T18:47:59.850Z · set: threads (16 threads, 87 gold facts) · mode: rules-only
 
 | Metric | Result | Target |
 | --- | --- | --- |
 | Unsupported Confirmed points | 0 | 0 |
 | Facts from provider messages that the client did not acknowledge | 0 (gold “not facts” hit: 0) | 0 |
-| Threads split correctly (message count, senders, times) | 100.0% (14/14) | 100% |
-| Provenance: found facts attributed to the right message, exact offsets | 100.0% (66/66) | 100% |
+| Threads split correctly (message count, senders, times) | 100.0% (16/16) | 100% |
+| Provenance: found facts attributed to the right message, exact offsets | 100.0% (75/75) | 100% |
 | False supersessions (Superseded on a fact the client did not replace) | 0 of 5 | 0 |
 | Supersession recall (gold superseded facts marked Superseded, linked to the newer fact) | 100.0% (5/5) | — |
-| Hedge recall (earlier value Unclear, linked to the later hedge) | 66.7% (2/3) | — |
+| Hedge recall (earlier value Unclear, linked to the later hedge) | 75.0% (3/4) | — |
 | Acknowledged proposals found as Unclear, agreed in the right message | 80.0% (8/10) | — |
-| Gold facts found (any label) | 84.6% (66/78) | — |
-| Status accuracy (gold label and link) | 83.3% (65/78) | — |
-| Thread analysis time, mean / p95 / max | 33 / 406 / 406 ms | p95 < 20 s |
+| Gold facts found (any label) | 86.2% (75/87) | — |
+| Status accuracy (gold label and link) | 85.1% (74/87) | — |
+| Thread analysis time, mean / p95 / max | 58 / 804 / 804 ms | p95 < 20 s |
 
 | # | Case | Mode | Messages | Misses |
 | --- | --- | --- | --- | --- |
@@ -32,3 +32,5 @@ Run: 2026-12-15T20:06:10.549Z · set: threads (14 threads, 78 gold facts) · mod
 | 12 | mm/dd/yy bracket without seconds, U+202F; 'Change the go-live to' supersedes the date; a later vague budget does not supersede the amount, both become Unclear | rules-only | 5 | all passed |
 | 13 | The provider writes first, so the client must be picked explicitly (the default would choose the provider); multi-line message keeps its continuation lines; 'yes' acknowledges a provider question | rules-only | 5 | not found: “weekly and monthly views”, not found: “user logins” |
 | 14 | Hinglish plain thread (toggle on); a later hedged count ('shayad', 'abhi decide nahi') does not supersede, both become Unclear | rules-only | 3 | “30 products” unclear→confirmed, not found: “shayad 50” |
+| 15 | Plain thread (toggle on); a hedged Hinglish deadline ('shayad', 'pakka nahi') is Unclear only; 'around' before money keeps the budget Confirmed | rules-only | 3 | all passed |
+| 16 | Hinglish plain thread (toggle on); a later approximate count ('lagbhag 12 pages') does not supersede, both become Unclear; 'around' + date and 'sure nahi' are hedges | rules-only | 3 | all passed |
