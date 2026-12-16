@@ -234,15 +234,16 @@ function splitDocument(text: string, name: string): SplitMessage[] {
 }
 
 /**
- * Splits a pasted thread or document into messages. Returns null for a single message, which then goes
+ * Splits a pasted thread or document into messages. Returns null for a plain single message, which then goes
  * through the original single-request pipeline unchanged.
- * WhatsApp and email are recognised from their headers; blank-line threads only when the user says so.
+ * WhatsApp and email are recognised from their headers, even a single message: otherwise its timestamp or
+ * "Sent:" date would be read as a deadline. Blank-line threads only when the user says so.
  */
 export function splitThread(text: string, opts: SplitOptions = {}): Split | null {
   const wa = splitWhatsApp(text);
-  if (wa.length >= 2) return { kind: "whatsapp", messages: wa };
+  if (wa.length >= 1) return { kind: "whatsapp", messages: wa };
   const email = splitEmail(text);
-  if (email.length >= 2) return { kind: "email", messages: email };
+  if (email.length >= 1) return { kind: "email", messages: email };
   if (opts.plain) {
     const plain = splitPlain(text);
     if (plain.length >= 2) return { kind: "plain", messages: plain };

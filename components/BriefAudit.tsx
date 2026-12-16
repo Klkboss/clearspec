@@ -5,7 +5,8 @@ import type { AuditItem, AuditLabel, AuditResult, Quote } from "@/lib/types";
 import { MAX_INPUT } from "@/lib/analyze";
 import { assumptionsText, auditBrief, MAX_BRIEF, MAX_ITEMS, splitBrief } from "@/lib/audit";
 import { maskPII } from "@/lib/pii";
-import { postOrLocal } from "./api";
+import { maskedOver, postOrLocal, tooShort } from "./api";
+import { useSessionSnapshot } from "./session";
 import { AUDIT_SAMPLE } from "./samples";
 
 // Same proofreading marks as the request view: solid = supported, wavy amber = assumed, wavy red = contradicted.
@@ -15,12 +16,19 @@ const TEXT: Record<AuditLabel, string> = { supported: "Supported", assumed: "Ass
 const ORDER: AuditLabel[] = ["contradicted", "assumed", "supported"];
 
 /** The start-page card: the client's request and the brief to check. */
-export function AuditForm({ onResult }: { onResult: (r: AuditResult, masked: number) => void }) {
+export function AuditForm({ onResult, onBusy }: { onResult: (r: AuditResult, masked: number) => void; onBusy: (busy: boolean) => void }) {
   const [request, setRequest] = useState("");
   const [brief, setBrief] = useState("");
   const [mask, setMask] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Kept when switching modes, viewing the result, or refreshing.
+  useSessionSnapshot("audit-form", { request, brief, mask }, (s) => {
+    setRequest(s.request);
+    setBrief(s.brief);
+    setMask(s.mask);
+  });
+  useEffect(() => onBusy(loading), [loading, onBusy]);
 
   async function run(req = request, br = brief) {
     const r = req.trim();
@@ -29,18 +37,22 @@ export function AuditForm({ onResult }: { onResult: (r: AuditResult, masked: num
       ? "Paste the client's request first."
       : !b
         ? "Paste the brief you want to check."
-        : r.length > MAX_INPUT
-          ? `The request is ${r.length.toLocaleString()} characters; the limit is ${MAX_INPUT.toLocaleString()}.`
-          : b.length > MAX_BRIEF
-            ? `The brief is ${b.length.toLocaleString()} characters; the limit is ${MAX_BRIEF.toLocaleString()}.`
-            : splitBrief(b).length > MAX_ITEMS
-              ? `The brief has more than ${MAX_ITEMS} lines. Paste the part you want checked.`
-              : null;
+        : tooShort(r) || tooShort(b)
+          ? `The ${tooShort(r) ? "request" : "brief"} is too short to check. Paste a sentence or more.`
+          : r.length > MAX_INPUT
+            ? `The request is ${r.length.toLocaleString()} characters; the limit is ${MAX_INPUT.toLocaleString()}.`
+            : b.length > MAX_BRIEF
+              ? `The brief is ${b.length.toLocaleString()} characters; the limit is ${MAX_BRIEF.toLocaleString()}.`
+              : splitBrief(b).length > MAX_ITEMS
+                ? `The brief has more than ${MAX_ITEMS} lines. Paste the part you want checked.`
+                : null;
     if (problem) return setError(problem);
-    setError(null);
-    setLoading(true);
     const mr = mask ? maskPII(r) : { text: r, count: 0 };
     const mb = mask ? maskPII(b) : { text: b, count: 0 };
+    if (mr.text.length > MAX_INPUT) return setError(maskedOver("contact details", "request", mr.text.length, MAX_INPUT));
+    if (mb.text.length > MAX_BRIEF) return setError(maskedOver("contact details", "brief", mb.text.length, MAX_BRIEF));
+    setError(null);
+    setLoading(true);
     const res = await postOrLocal<AuditResult>({ text: mr.text, brief: mb.text }, () => auditBrief(mr.text, mb.text), setError);
     setLoading(false);
     if (res) onResult(res, mr.count + mb.count);

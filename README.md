@@ -87,7 +87,7 @@ npm run build && npm run e2e # Playwright end-to-end tests (desktop + mobile, ru
 
 ## Privacy, security and responsible design
 
-- No accounts, no database. The request text is not logged or stored on the server.
+- No accounts, no database. The request text is not logged or stored on the server. The page keeps your work in the browser tab's `sessionStorage`, so a refresh or the Back button loses nothing; it is gone when the tab closes.
 - Emails and phone numbers are masked in the browser before analysis (on by default).
 - The API key stays on the server. Input is capped at 4,000 characters, and requests are rate-limited.
 - The request is sent to the model as delimited data; text like "ignore previous instructions" is analysed, not obeyed.

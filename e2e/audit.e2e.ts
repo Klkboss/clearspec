@@ -39,7 +39,7 @@ test("audit: a ChatGPT bakery brief's invented pages and timeline are flagged, a
 test("audit: server down still gives the audit, run in the browser", async ({ page }) => {
   await page.route("/api/analyze", (route) => route.abort("failed"));
   await auditSample(page);
-  await expect(status(page)).toContainText("couldn't answer");
+  await expect(status(page)).toContainText("couldn't be reached");
   await expect(line(page, /^Delivery in 2 weeks/)).toHaveClass(/hl-unclear/);
 });
 

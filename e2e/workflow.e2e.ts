@@ -130,7 +130,7 @@ test("server down still gives a result, run in the browser", async ({ page }) =>
   await page.route("/api/analyze", (route) => route.abort("failed"));
   await page.goto("/");
   await page.getByRole("button", { name: "Hinglish" }).click();
-  await expect(status(page)).toContainText("couldn't answer");
+  await expect(status(page)).toContainText("couldn't be reached");
   await expect(page.locator(".point-unclear").first()).toBeVisible();
 });
 
