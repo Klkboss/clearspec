@@ -20,11 +20,13 @@ import { applyReply, changeCount, type ChangeLogEntry } from "@/lib/compose/reso
 import { clipSegments, segmentText, type Segment } from "./highlight";
 import { readDocument } from "./upload";
 import { SAMPLES } from "./samples";
-import { postOrLocal } from "./api";
+import { IN_BROWSER, maskedOver, postOrLocal, tooShort } from "./api";
+import { useSessionSnapshot } from "./session";
 import { AuditForm, AuditView } from "./BriefAudit";
 
 type Tab = "brief" | "checklist" | "questions";
 type MobileTab = "review" | "spec" | "ask" | "reply";
+type View = "start" | "result" | "audit";
 
 const REPO_URL = "https://github.com/Klkboss/clearspec";
 const COVERAGE_ORDER: Label[] = ["confirmed", "unclear", "missing"];
@@ -32,6 +34,17 @@ const COVERAGE_ORDER: Label[] = ["confirmed", "unclear", "missing"];
 const LABEL_TEXT: Record<Label, string> = { confirmed: "Confirmed", unclear: "Unclear", missing: "Missing", superseded: "Superseded" };
 const KIND_TEXT: Record<ThreadKind, string> = { whatsapp: "WhatsApp thread", email: "Email thread", plain: "Thread", document: "Document" };
 const isNamed = (k?: ThreadKind) => k === "whatsapp" || k === "email";
+const countOf = (n: number, k: ThreadKind) => `${n} ${k === "document" ? "part" : "message"}${n === 1 ? "" : "s"}`;
+
+// The rules read English and Hinglish. Mostly another script, or many words and almost none of these, means most points will read as Missing.
+const COMMON = /^(?:the|a|an|and|or|to|for|of|in|on|with|is|are|be|we|i|my|our|you|it|this|need|want|by|hai|hain|ka|ki|ke|ko|aur|chahiye|mujhe|hume|humein|mein|se|bhi)$/;
+function otherLanguage(text: string) {
+  const letters = text.match(/\p{L}/gu) ?? [];
+  const latin = letters.filter((c) => /\p{Script=Latin}/u.test(c)).length;
+  if (letters.length >= 10 && latin / letters.length < 0.5) return true;
+  const words = text.toLowerCase().match(/[\p{L}']+/gu) ?? [];
+  return words.length >= 12 && words.filter((w) => COMMON.test(w)).length / words.length < 0.05;
+}
 
 const MARK_TITLE = {
   confirmed: "Confirmed: click to see the point",
@@ -80,17 +93,73 @@ export default function ClearSpec() {
   const [hover, setHover] = useState<string[]>([]);
   const [tab, setTab] = useState<Tab>("brief");
   const [mobileTab, setMobileTab] = useState<MobileTab>("review");
-  const [toast, setToast] = useState<string | null>(null);
+  // An object, so the same message twice (copy, copy) restarts its timer.
+  const [toast, setToast] = useState<{ text: string } | null>(null);
+  const say = (text: string) => setToast({ text });
   const [showDebug, setShowDebug] = useState(false);
   const [maskedCount, setMaskedCount] = useState(0);
   const [reply, setReply] = useState("");
+  const [replyError, setReplyError] = useState<string | null>(null);
+  // Set when the last reply was checked in the browser because the server failed; shown in the status line.
+  const [replyFallback, setReplyFallback] = useState<string | null>(null);
+  // The open in-app confirmation; `resolve` answers the await in the action that asked.
+  const [ask, setAsk] = useState<{ message: string; yes: string; resolve: (ok: boolean) => void } | null>(null);
+  const confirmInApp = (message: string, yes: string) => new Promise<boolean>((resolve) => setAsk({ message, yes, resolve }));
   const [resolving, setResolving] = useState(false);
   const [changeLog, setChangeLog] = useState<ChangeLogEntry[]>([]);
-  // State from just before the last reply was applied; null hides the Undo button.
   const [auditMode, setAuditMode] = useState(false);
+  const [auditBusy, setAuditBusy] = useState(false);
   const [audit, setAudit] = useState<{ result: AuditResult; masked: number } | null>(null);
-  const [undo, setUndo] = useState<{ points: Point[]; overrides: typeof overrides; changeLog: ChangeLogEntry[] } | null>(null);
+  // State from just before the last reply was applied (and the points right after it); null hides the Undo button.
+  const [undo, setUndo] = useState<{ points: Point[]; changeLog: ChangeLogEntry[]; after: Point[] } | null>(null);
+  // Which screen shows. Results are kept when going back, so Forward (or a new tab of the same session) brings them back.
+  const [view, setView] = useState<View>("start");
   const originalRef = useRef<HTMLDivElement>(null);
+
+  useSessionSnapshot(
+    "page",
+    { view, input, plain, client, docName, mask, auditMode, result, points, overrides, message, messageEdited, maskedCount, reply, replyFallback, changeLog, undo, audit, tab },
+    (s) => {
+      setView(s.view);
+      setInput(s.input);
+      setPlain(s.plain);
+      setClient(s.client);
+      setDocName(s.docName);
+      setMask(s.mask);
+      setAuditMode(s.auditMode);
+      setResult(s.result);
+      setPoints(s.points);
+      setOverrides(s.overrides);
+      setMessage(s.message);
+      setMessageEdited(s.messageEdited);
+      setMaskedCount(s.maskedCount);
+      setReply(s.reply);
+      setReplyFallback(s.replyFallback ?? null);
+      setChangeLog(s.changeLog);
+      setUndo(s.undo);
+      setAudit(s.audit);
+      setTab(s.tab);
+    },
+  );
+
+  // Each result screen is a history entry, so the browser's Back button returns to the start page instead of leaving.
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      setView((e.state?.view as View | undefined) ?? "start");
+      setError(null);
+    };
+    addEventListener("popstate", onPop);
+    return () => removeEventListener("popstate", onPop);
+  }, []);
+
+  function show(v: Exclude<View, "start">) {
+    setView(v);
+    history.pushState({ view: v }, "");
+    window.scrollTo({ top: 0 });
+  }
+  // The same step as the browser's Back button, so the two agree.
+  const backToStart = () => (history.state?.view ? history.back() : setView("start"));
+  const reviewing = (view === "result" && !!result) || (view === "audit" && !!audit);
 
   // Everything downstream of the points is recomputed by code, never by the model.
   const questions = useMemo(() => rankQuestions(points), [points]);
@@ -129,9 +198,12 @@ export default function ClearSpec() {
 
   const updatePoints = (next: Point[]) => setPoints(addMissing(next));
 
-  /** Runs the pipeline on the server (or in the browser if it can't answer); null means an input error was shown. */
-  const fetchAnalysis = (text: string, thread?: ThreadOptions) =>
-    postOrLocal<AnalysisResult>(thread ? { text, thread } : { text }, () => analyzeInput(text, thread), setError);
+  /** Runs the pipeline on the server (or in the browser if it can't answer); null means an error was shown. */
+  const fetchAnalysis = (text: string, thread: ThreadOptions | undefined, onError: (m: string) => void) =>
+    postOrLocal<AnalysisResult>(thread ? { text, thread } : { text }, () => analyzeInput(text, thread), onError);
+
+  // Work in the current review that a new analysis would replace.
+  const hasWork = !!result && (changeLog.length > 0 || messageEdited || Object.keys(overrides).length > 0 || points.some((p) => p.edited));
 
   async function run(source = input) {
     const raw = source.trim();
@@ -139,6 +211,7 @@ export default function ClearSpec() {
       setError("Paste a project request first.");
       return;
     }
+    if (tooShort(raw)) return setError("That's too short to review. Paste the client's message: a sentence or more.");
     const topts: ThreadOptions = { plain, document: docName ?? undefined, client: chosenClient };
     const split = splitThread(raw, topts);
     if (!split && raw.length > MAX_INPUT) {
@@ -149,13 +222,18 @@ export default function ClearSpec() {
     }
     const inputError = checkInput(raw, topts);
     if (inputError) return setError(inputError);
-    setError(null);
-    setLoading(true);
     // Names are masked first (they are known exactly from the headers), then emails and phone numbers.
     const names = mask && split && isNamed(split.kind) ? maskNames(raw, [...new Set(split.messages.map((m) => m.sender).filter((x): x is string => !!x))], topts.client ?? null) : null;
     const { text, count } = mask ? maskPII(names?.text ?? raw) : { text: raw, count: 0 };
+    // "Priya" → "Client" or "a@b.co" → "[email]" can push text that fit just over the limit.
+    const limit = split ? MAX_THREAD : MAX_INPUT;
+    if (text.length > limit)
+      return setError(maskedOver("names and contact details", "text", text.length, limit));
+    if (hasWork && !(await confirmInApp("Start a new review? The edits and replies in your current review will be replaced.", "Replace"))) return;
+    setError(null);
+    setLoading(true);
     setMaskedCount(count + (names?.count ?? 0));
-    const res = await fetchAnalysis(text, split ? { ...topts, client: names ? names.client : topts.client } : undefined);
+    const res = await fetchAnalysis(text, split ? { ...topts, client: names ? names.client : topts.client } : undefined, setError);
     if (!res) return setLoading(false);
     setResult(res);
     setPoints(res.points);
@@ -165,24 +243,29 @@ export default function ClearSpec() {
     setChangeLog([]);
     setUndo(null);
     setReply("");
+    setReplyError(null);
+    setReplyFallback(null);
     setTab("brief");
     setMobileTab("review");
     setLoading(false);
-    window.scrollTo({ top: 0 });
+    show("result");
   }
 
   async function onFile(file: File | undefined) {
     if (!file) return;
     setError(null);
     setReading(true);
+    let text: string;
     try {
-      setInput(await readDocument(file));
-      setDocName(file.name);
+      text = await readDocument(file);
     } catch (e) {
-      setError(`Couldn't read that file: ${(e as Error).message}`);
+      return setError((e as Error).message);
     } finally {
       setReading(false);
     }
+    if (input.trim() && !(await confirmInApp(`Replace the text in the box with ${file.name}?`, "Replace"))) return;
+    setInput(text);
+    setDocName(file.name);
   }
 
   function selectPoint(id: string) {
@@ -227,34 +310,44 @@ export default function ClearSpec() {
   // I-3 Resolve mode: the reply goes through the same pipeline; quotes are verified against the reply.
   async function resolveReply() {
     const raw = reply.trim();
-    if (!raw) return setToast("Paste the client's reply first");
-    if (raw.length > MAX_INPUT) return setToast(`Replies are limited to ${MAX_INPUT.toLocaleString()} characters`);
+    if (!raw) return setReplyError("Paste the client's reply first.");
+    if (raw.length > MAX_INPUT) return setReplyError(`That reply is ${raw.length.toLocaleString()} characters; the limit is ${MAX_INPUT.toLocaleString()}.`);
+    const text = mask ? maskPII(raw).text : raw;
+    if (text.length > MAX_INPUT) return setReplyError(maskedOver("contact details", "reply", text.length, MAX_INPUT));
     setResolving(true);
-    setError(null);
-    const r = await fetchAnalysis(mask ? maskPII(raw).text : raw);
+    setReplyError(null);
+    const r = await fetchAnalysis(text, undefined, setReplyError);
     setResolving(false);
     if (!r) return;
+    setReplyFallback(r.fallbackReason?.endsWith(IN_BROWSER) ? r.fallbackReason : null);
     const out = applyReply(points, r);
     const changed = changeCount(out.log);
+    const next = addMissing(out.points);
     // "open" entries are logged but change nothing, so they don't earn an Undo.
-    if (changed) setUndo({ points, overrides, changeLog });
-    updatePoints(out.points);
+    if (changed) setUndo({ points, changeLog, after: next });
+    setPoints(next);
     setChangeLog((l) => [...l, ...out.log]);
     setReply("");
-    setToast(
+    say(
       changed
         ? `${changed} point${changed > 1 ? "s" : ""} updated from the reply`
         : "Nothing in the reply confirms an open point yet",
     );
   }
 
-  function undoReply() {
+  async function undoReply() {
     if (!undo) return;
+    // Spec edits (overrides) are not part of the reply, so Undo keeps them; changes to the points since the reply are asked about.
+    if (
+      JSON.stringify(points) !== JSON.stringify(undo.after) &&
+      !(await confirmInApp("Undo the reply? Changes you made to the review after applying it will be undone too.", "Undo reply"))
+    )
+      return;
     setPoints(undo.points);
-    setOverrides(undo.overrides);
+    setReplyFallback(null);
     setChangeLog(undo.changeLog);
     setUndo(null);
-    setToast("Reply undone");
+    say("Reply undone");
   }
 
   // Mobile tab bar: jump to a part of the stacked page; Spec and Ask also pick the panel tab.
@@ -266,7 +359,7 @@ export default function ClearSpec() {
   }
 
   async function doCopy(text: string, what: string) {
-    setToast((await copy(text)) ? `${what} copied` : "Copy failed: select and copy manually");
+    say((await copy(text)) ? `${what} copied` : "Copy failed: select the text and copy it yourself");
   }
 
   function download() {
@@ -344,12 +437,12 @@ export default function ClearSpec() {
   const footer = (
     <footer className="foot">
       ClearSpec · Team Nova · The AI only proposes points; code checks every quote against your request, and the spec
-      is written from confirmed points only. Your request is not stored.
+      is written from confirmed points only. Your request is never stored on the server; this tab keeps your work until you close it.
     </footer>
   );
 
   return (
-    <div className={`app ${result || audit ? "app-review" : "app-start"}`}>
+    <div className={`app ${reviewing ? "app-review" : "app-start"}`}>
       <header className="topbar">
         <div className="logo">
           <span className="logo-mark" aria-hidden="true">
@@ -359,7 +452,7 @@ export default function ClearSpec() {
             Clear<span>Spec</span>
           </h1>
         </div>
-        {result ? (
+        {view === "result" && result ? (
           <>
             <div
               className="meter"
@@ -382,12 +475,12 @@ export default function ClearSpec() {
                 </div>
               </div>
             </div>
-            <button type="button" onClick={() => setResult(null)}>
+            <button type="button" onClick={backToStart} disabled={resolving}>
               New request
             </button>
           </>
-        ) : audit ? (
-          <button type="button" onClick={() => setAudit(null)}>
+        ) : view === "audit" && audit ? (
+          <button type="button" onClick={backToStart}>
             New audit
           </button>
         ) : (
@@ -399,9 +492,9 @@ export default function ClearSpec() {
         )}
       </header>
 
-      {audit && <AuditView result={audit.result} maskedCount={audit.masked} onCopy={doCopy} footer={footer} />}
+      {view === "audit" && audit && <AuditView result={audit.result} maskedCount={audit.masked} onCopy={doCopy} footer={footer} />}
 
-      {!result && !audit && (
+      {!reviewing && (
         <main className="start">
           <div className="hero">
             <div className="pitch">
@@ -442,18 +535,20 @@ export default function ClearSpec() {
 
             <div className="paste-col">
             <div className="mode-switch" role="tablist" aria-label="What to check">
-              <button type="button" role="tab" aria-selected={!auditMode} onClick={() => setAuditMode(false)}>
+              {/* Locked while a check runs, so its result can't land on the other mode. */}
+              <button type="button" role="tab" aria-selected={!auditMode} disabled={loading || auditBusy} onClick={() => setAuditMode(false)}>
                 Mark up a request
               </button>
-              <button type="button" role="tab" aria-selected={auditMode} onClick={() => setAuditMode(true)}>
+              <button type="button" role="tab" aria-selected={auditMode} disabled={loading || auditBusy} onClick={() => setAuditMode(true)}>
                 Audit a brief
               </button>
             </div>
             {auditMode ? (
               <AuditForm
+                onBusy={setAuditBusy}
                 onResult={(r, masked) => {
                   setAudit({ result: r, masked });
-                  window.scrollTo({ top: 0 });
+                  show("audit");
                 }}
               />
             ) : (
@@ -497,9 +592,10 @@ export default function ClearSpec() {
               </div>
               {detected && (
                 <p className="detected">
-                  {KIND_TEXT[detected.kind]} · {detected.messages.length} {detected.kind === "document" ? "parts" : "messages"}
+                  {KIND_TEXT[detected.kind]} · {countOf(detected.messages.length, detected.kind)}
                   {docName && ` · from ${docName}`}
-                  {isNamed(detected.kind) && senders.length > 0 && (
+                  {isNamed(detected.kind) && senders.length > 0 && !chosenClient && <> · no message is from the client (every sender is “You”), so nothing can be Confirmed</>}
+                  {isNamed(detected.kind) && chosenClient && (
                     <>
                       {" · "}
                       <label>
@@ -567,12 +663,21 @@ export default function ClearSpec() {
         </main>
       )}
 
-      {result && (
+      {view === "result" && result && (
         <>
           <div className="status" role="status">
             <div className="status-main">
               <span className={`mode mode-${result.mode}`}>{result.mode === "full" ? "AI + rules, verified" : "Rules-only mode"}</span>
               {result.fallbackReason && <span className="muted small">{result.fallbackReason}</span>}
+              {replyFallback && <span className="muted small">Client reply: {replyFallback}</span>}
+              {otherLanguage(result.original) && (
+                <span className="note small">
+                  ClearSpec reads English and Hinglish. This looks like another language, so points it can&apos;t read show as Missing: check them yourself.
+                </span>
+              )}
+              {result.thread && isNamed(result.thread.kind) && !result.thread.messages.some((m) => m.fromClient) && (
+                <span className="note small">No message in this thread is from the client, so nothing is Confirmed. Start a new request and pick the client.</span>
+              )}
               <span className="muted small">Draft: review before sending to your client.</span>
               <button className="link small" onClick={() => setShowDebug((v) => !v)} type="button">
                 {showDebug ? "Hide" : "Show"} verifier log ({result.discarded.length} discarded)
@@ -627,7 +732,7 @@ export default function ClearSpec() {
                   <div className="doc-meta">
                     <span>
                       {result.thread
-                        ? `${KIND_TEXT[result.thread.kind]} · ${result.thread.messages.length} ${result.thread.kind === "document" ? "parts" : "messages"}${result.thread.client ? ` · client: ${result.thread.client}` : ""}`
+                        ? `${KIND_TEXT[result.thread.kind]} · ${countOf(result.thread.messages.length, result.thread.kind)}${result.thread.client ? ` · client: ${result.thread.client}` : ""}`
                         : `Pasted request · ${result.original.length} characters`}
                     </span>
                     <span>
@@ -743,9 +848,9 @@ export default function ClearSpec() {
                     </button>
                   )}
                 </div>
-                {error && (
+                {replyError && (
                   <p className="error" role="alert">
-                    {error}
+                    {replyError}
                   </p>
                 )}
                 {changeLog.length > 0 && (
@@ -974,10 +1079,47 @@ export default function ClearSpec() {
         </>
       )}
 
-      {!result && !audit && footer}
+      {!reviewing && footer}
 
-      <div role="status">{toast && <div className="toast">{toast}</div>}</div>
+      <div role="status">{toast && <div className="toast">{toast.text}</div>}</div>
+      {ask && (
+        <ConfirmDialog
+          message={ask.message}
+          yes={ask.yes}
+          onAnswer={(ok) => {
+            ask.resolve(ok);
+            setAsk(null);
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** Asks before work is replaced. A modal <dialog>: focus stays inside, the safe choice is focused first, Esc keeps the work. */
+function ConfirmDialog({ message, yes, onAnswer }: { message: string; yes: string; onAnswer: (ok: boolean) => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => ref.current?.showModal(), []);
+  return (
+    <dialog
+      ref={ref}
+      className="confirm"
+      aria-labelledby="confirm-msg"
+      onCancel={(e) => {
+        e.preventDefault();
+        onAnswer(false);
+      }}
+    >
+      <p id="confirm-msg">{message}</p>
+      <div className="btns">
+        <button type="button" onClick={() => onAnswer(false)}>
+          Keep my work
+        </button>
+        <button type="button" className="primary" onClick={() => onAnswer(true)}>
+          {yes}
+        </button>
+      </div>
+    </dialog>
   );
 }
 

@@ -127,12 +127,26 @@ describe("splitting: plain threads, documents and single messages", () => {
     expect(splitThread(plain, { plain: true })!.messages.map((m) => m.body)).toEqual(["Need a portfolio website.", "Also add a contact page.", "Deadline 10 March 2027."]);
   });
 
-  it("a single message (or one WhatsApp line) is not a thread, and runs exactly the old pipeline", async () => {
-    for (const t of ["Build a modern website quickly", "[12/15/26, 11:02 AM] Sara: Need an app", "Need a website.\n\nBudget ₹40,000."]) {
+  it("a single plain message is not a thread, and runs exactly the old pipeline", async () => {
+    for (const t of ["Build a modern website quickly", "Need a website.\n\nBudget ₹40,000."]) {
       expect(splitThread(t)).toBeNull();
       const { elapsedMs: _a, ...a } = await analyzeInput(t);
       const { elapsedMs: _b, ...b } = await analyze(t);
       expect(a).toEqual(b);
+    }
+  });
+
+  it("one WhatsApp line or one email is a one-message thread, so its timestamp or Sent date is not a deadline", async () => {
+    const one = [
+      "[12/15/26, 11:02 AM] Sara: Need an app",
+      "12/15/26, 10:00 AM - Priya: Need a website for my bakery by 1 March 2027",
+      "From: Priya Sharma <priya@x.com>\nSent: Monday, 14 December 2026 11:20 AM\nTo: me\nSubject: Website\n\nNeed a website for my bakery.",
+    ];
+    const deadlines = [[], ["1 March 2027"], []];
+    for (const [i, t] of one.entries()) {
+      expect(splitThread(t)!.messages).toHaveLength(1);
+      const r = await analyzeInput(t);
+      expect(r.points.filter((p) => p.dimension === 6 && p.label === "confirmed").map((p) => p.quote?.text)).toEqual(deadlines[i]);
     }
   });
 
