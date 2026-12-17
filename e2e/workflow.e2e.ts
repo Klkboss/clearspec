@@ -252,6 +252,50 @@ test("I-3 Resolve mode: the client's reply upgrades open points and the brief an
   await expect(page.getByRole("textbox", { name: "Budget", exact: true })).toHaveValue("");
 });
 
+test("I-3 Resolve mode: a reply that changes and removes confirmed facts, its quotes marked, the change log exported", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#req").fill("Mobile app for food delivery on iOS and Android. 8 screens. Deadline 1 May 2027. Budget $10,000.");
+  await analyse(page);
+  await expect(status(page)).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Deliverables", exact: true })).toHaveValue("8 screens");
+
+  await page.getByRole("textbox", { name: "Client reply" }).fill("Let's do iOS only for now, not Android. Make it 10 screens, not 8.");
+  await page.getByRole("button", { name: "Apply reply" }).click();
+  await expect(page.locator(".toast")).toHaveText("2 points updated from the reply");
+
+  // The spec uses the new values; the old ones are struck through, linked to what replaced them.
+  await expect(page.getByRole("textbox", { name: "Deliverables", exact: true })).toHaveValue("10 screens");
+  await expect(page.getByRole("textbox", { name: "Platform / tech", exact: true })).toHaveValue("iOS");
+  await expect(page.locator(".point-superseded", { hasText: "8 screens" })).toContainText("Replaced in the client's reply: “10 screens”");
+  await expect(page.locator(".point-superseded", { hasText: "Android" })).toContainText("Ruled out in the client's reply");
+  await expect(page.locator(".changelog li", { hasText: "Changed: 8 screens → 10 screens" })).toHaveCount(1);
+  await expect(page.locator(".changelog li", { hasText: "Removed: Android" })).toHaveCount(1);
+
+  // The reply is shown with the same proofreading marks; a mark selects the point it changed.
+  const reply = page.getByLabel("Client reply 1");
+  await expect(reply.locator("mark.hl-confirmed", { hasText: "10 screens" })).toBeVisible();
+  await expect(reply.locator("mark.hl-superseded", { hasText: "Android" })).toBeVisible();
+  await reply.locator("mark", { hasText: "10 screens" }).click();
+  await expect(page.locator(".point-active")).toContainText("10 screens");
+
+  // Both exports carry the change log.
+  await page.getByRole("button", { name: "Copy brief (Markdown)" }).click();
+  // Windows clipboards turn \n into \r\n.
+  const md = (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, "\n");
+  expect(md).toContain("## Changes from the client's reply\n\n- Changed: 8 screens → 10 screens (client: “10 screens”)\n- Removed: Android (client: “Android”)");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download .md" }).click()]);
+  expect(readFileSync((await download.path())!, "utf8")).toContain("- Removed: Android (client: “Android”)");
+
+  // A refresh keeps the marked reply; Undo takes it away with the changes.
+  await page.reload();
+  await expect(page.getByLabel("Client reply 1").locator("mark.hl-superseded", { hasText: "Android" })).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator(".toast")).toHaveText("Reply undone");
+  await expect(page.locator(".reply-text")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Deliverables", exact: true })).toHaveValue("8 screens");
+  await expect(page.locator(".point-superseded")).toHaveCount(0);
+});
+
 test("mobile tab bar jumps to the spec, the questions and the reply box", async ({ page, isMobile }) => {
   test.skip(!isMobile, "the tab bar only shows on small screens");
   await page.goto("/");

@@ -243,3 +243,42 @@ describe("PII masking", () => {
     expect(m.text).toContain("15/03/2027");
   });
 });
+
+describe("a blog or portfolio inside another project is a deliverable", () => {
+  const types = async (text: string) =>
+    (await analyze(text)).points.filter((p) => p.label !== "missing" && (p.dimension === 1 || p.dimension === 2)).map((p) => [p.dimension, p.claim, p.label]);
+
+  it("is a deliverable when another project is the main thing asked for", async () => {
+    expect(await types("An online store with 3 pages: home, shop and contact. Maybe a blog.")).toEqual([
+      [1, "Project type: Online store", "confirmed"],
+      [2, "Deliverable: 3 pages", "confirmed"],
+      [2, "Deliverable: Blog", "unclear"], // still hedged by "Maybe"
+    ]);
+    expect(await types("Website for my bakery with a blog and a portfolio.")).toEqual([
+      [1, "Project type: Website", "confirmed"],
+      [2, "Deliverable: Blog", "confirmed"],
+      [2, "Deliverable: Portfolio", "confirmed"],
+    ]);
+  });
+
+  it("is the project type when it is the main thing, or names the project ('Portfolio website')", async () => {
+    expect(await types("Build a blog.")).toEqual([[1, "Project type: Blog", "confirmed"]]);
+    expect(await types("Portfolio website and a logo.")).toEqual([
+      [1, "Project type: Portfolio", "confirmed"],
+      [1, "Project type: Website", "confirmed"],
+      [1, "Project type: Logo", "confirmed"],
+    ]);
+  });
+
+  it("applies to AI points too, so the rules and the AI agree on the dimension", async () => {
+    const r = await analyze("Need an online store. Also a blog.", {
+      propose: async () => [{ dimension: 1, label: "confirmed", claim: "Project includes a blog", quote: "Also a blog" }],
+    });
+    expect(r.points.filter((p) => /blog/i.test(p.quote?.text ?? "")).map((p) => p.dimension)).toEqual([2]);
+  });
+
+  it("works across thread messages", async () => {
+    const r = await analyzeInput("12/15/26, 10:00 AM - Priya: Need a website, 3 pages\n12/15/26, 10:05 AM - Priya: Add a blog too");
+    expect(r.points.find((p) => p.quote?.text === "blog")).toMatchObject({ dimension: 2, claim: "Deliverable: Blog" });
+  });
+});

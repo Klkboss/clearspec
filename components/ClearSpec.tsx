@@ -16,7 +16,7 @@ import {
   questionsMessage,
 } from "@/lib/compose/brief";
 import { maskNames, maskPII } from "@/lib/pii";
-import { applyReply, changeCount, type ChangeLogEntry } from "@/lib/compose/resolve";
+import { applyReply, changeCount, logLine, logText, type ChangeLogEntry } from "@/lib/compose/resolve";
 import { clipSegments, segmentText, type Segment } from "./highlight";
 import { readDocument } from "./upload";
 import { SAMPLES } from "./samples";
@@ -52,6 +52,9 @@ const MARK_TITLE = {
   conflict: "Conflict: two wishes clash; click to see the question",
   superseded: "Superseded: a later message replaced this; click to see the point",
 };
+
+/** The label a point has after each kind of change log entry ("open" shows Still open instead). */
+const AFTER_LABEL: Record<ChangeLogEntry["kind"], Label> = { upgraded: "confirmed", added: "confirmed", changed: "confirmed", removed: "superseded", hedged: "unclear", open: "unclear" };
 
 function Tag({ label }: { label: Label | "tbc" | "conflict" }) {
   const text = label === "tbc" ? TBC : label === "conflict" ? "Conflict" : LABEL_TEXT[label];
@@ -107,18 +110,20 @@ export default function ClearSpec() {
   const confirmInApp = (message: string, yes: string) => new Promise<boolean>((resolve) => setAsk({ message, yes, resolve }));
   const [resolving, setResolving] = useState(false);
   const [changeLog, setChangeLog] = useState<ChangeLogEntry[]>([]);
+  // The replies applied so far (as checked, masked if masking is on); change log entries number them from 1.
+  const [replies, setReplies] = useState<string[]>([]);
   const [auditMode, setAuditMode] = useState(false);
   const [auditBusy, setAuditBusy] = useState(false);
   const [audit, setAudit] = useState<{ result: AuditResult; masked: number } | null>(null);
   // State from just before the last reply was applied (and the points right after it); null hides the Undo button.
-  const [undo, setUndo] = useState<{ points: Point[]; changeLog: ChangeLogEntry[]; after: Point[] } | null>(null);
+  const [undo, setUndo] = useState<{ points: Point[]; changeLog: ChangeLogEntry[]; replies: string[]; after: Point[] } | null>(null);
   // Which screen shows. Results are kept when going back, so Forward (or a new tab of the same session) brings them back.
   const [view, setView] = useState<View>("start");
   const originalRef = useRef<HTMLDivElement>(null);
 
   useSessionSnapshot(
-    "page",
-    { view, input, plain, client, docName, mask, auditMode, result, points, overrides, message, messageEdited, maskedCount, reply, replyFallback, changeLog, undo, audit, tab },
+    "page-v2", // v2: change log entries carry reply offsets
+    { view, input, plain, client, docName, mask, auditMode, result, points, overrides, message, messageEdited, maskedCount, reply, replyFallback, changeLog, replies, undo, audit, tab },
     (s) => {
       setView(s.view);
       setInput(s.input);
@@ -136,6 +141,7 @@ export default function ClearSpec() {
       setReply(s.reply);
       setReplyFallback(s.replyFallback ?? null);
       setChangeLog(s.changeLog);
+      setReplies(s.replies ?? []);
       setUndo(s.undo);
       setAudit(s.audit);
       setTab(s.tab);
@@ -241,6 +247,7 @@ export default function ClearSpec() {
     setMessageEdited(false);
     setActive(null);
     setChangeLog([]);
+    setReplies([]);
     setUndo(null);
     setReply("");
     setReplyError(null);
@@ -320,13 +327,15 @@ export default function ClearSpec() {
     setResolving(false);
     if (!r) return;
     setReplyFallback(r.fallbackReason?.endsWith(IN_BROWSER) ? r.fallbackReason : null);
-    const out = applyReply(points, r);
+    const out = applyReply(points, r, replies.length + 1);
     const changed = changeCount(out.log);
     const next = addMissing(out.points);
     // "open" entries are logged but change nothing, so they don't earn an Undo.
-    if (changed) setUndo({ points, changeLog, after: next });
+    if (changed) setUndo({ points, changeLog, replies, after: next });
     setPoints(next);
     setChangeLog((l) => [...l, ...out.log]);
+    // Kept only when something in it is marked: each entry's quote is in this text.
+    if (out.log.length) setReplies((rs) => [...rs, r.original]);
     setReply("");
     say(
       changed
@@ -346,6 +355,7 @@ export default function ClearSpec() {
     setPoints(undo.points);
     setReplyFallback(null);
     setChangeLog(undo.changeLog);
+    setReplies(undo.replies);
     setUndo(null);
     say("Reply undone");
   }
@@ -364,7 +374,7 @@ export default function ClearSpec() {
 
   function download() {
     if (!result) return;
-    const blob = new Blob([briefMarkdown(fields, checklist, questions, result.original)], { type: "text/markdown" });
+    const blob = new Blob([briefMarkdown(fields, checklist, questions, result.original, changeLog.map(logLine))], { type: "text/markdown" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
     a.download = "project-brief.md";
@@ -432,6 +442,23 @@ export default function ClearSpec() {
       ) : (
         <span key={s.start}>{s.text}</span>
       ),
+    );
+  /** Reply n's text marked like the request: each change log quote links to the point it changed. */
+  const replySegments = (text: string, n: number) =>
+    segmentText(
+      text,
+      changeLog
+        .filter((c) => c.reply === n)
+        .map((c): Point => ({
+          id: c.pointId,
+          dimension: c.dimension,
+          label: c.kind === "open" || c.kind === "hedged" ? "unclear" : c.kind === "removed" ? "superseded" : "confirmed",
+          conflictWith: c.kind === "hedged" ? c.pointId : undefined,
+          claim: c.after,
+          quote: c.replyQuote,
+          source: "reply",
+          edited: false,
+        })),
     );
   const title = fields.find((f) => f.dimension === 1)?.values[0] ?? "Client request";
   const footer = (
@@ -860,20 +887,25 @@ export default function ClearSpec() {
                 )}
                 {changeLog.length > 0 && (
                   <div className="changelog">
+                    {replies.map((text, i) => (
+                      <div key={i} className="reply-text" aria-label={`Client reply ${i + 1}`}>
+                        <p className="eyebrow">Client reply{replies.length > 1 ? ` ${i + 1}` : ""}</p>
+                        <div className="original">{marks(replySegments(text, i + 1))}</div>
+                      </div>
+                    ))}
                     <p className="eyebrow">Change log</p>
                     <ul>
                       {changeLog.map((c, i) => (
                         <li key={i}>
                           <span>
                             {c.beforeLabel && <><Tag label={c.beforeLabel} /> → </>}
-                            {c.kind === "open" ? <span className="tag tag-tbc">Still open</span> : <Tag label="confirmed" />}
+                            {c.kind === "open" ? <span className="tag tag-tbc">Still open</span> : <Tag label={AFTER_LABEL[c.kind]} />}
                           </span>
                           <span>
                             <button type="button" className="link" onClick={() => selectPoint(c.pointId)}>
                               {DIM[c.dimension].name}
                             </button>
-                            : {c.kind === "added" ? <>added <b>{c.after}</b></> : c.kind === "upgraded" ? <>{c.before} → <b>{c.after}</b></> : c.before}{" "}
-                            <span className="muted">(client: “{c.replyQuote}”)</span>
+                            : {logText(c)} <span className="muted">(client: “{c.replyQuote.text}”)</span>
                           </span>
                         </li>
                       ))}
@@ -1029,10 +1061,10 @@ export default function ClearSpec() {
               <div className="spec-actions">
                 {tab === "brief" && (
                   <>
-                    <button className="primary" type="button" onClick={() => doCopy(briefMarkdown(fields, checklist, questions, result.original), "Brief (Markdown)")}>
+                    <button className="primary" type="button" onClick={() => doCopy(briefMarkdown(fields, checklist, questions, result.original, changeLog.map(logLine)), "Brief (Markdown)")}>
                       Copy brief (Markdown)
                     </button>
-                    <button type="button" onClick={() => doCopy(briefPlainText(fields, checklist), "Brief (plain text)")}>
+                    <button type="button" onClick={() => doCopy(briefPlainText(fields, checklist, changeLog.map(logLine)), "Brief (plain text)")}>
                       Copy as plain text
                     </button>
                     <button type="button" onClick={download}>
@@ -1225,7 +1257,9 @@ function PointRow({
       {/* Outside .point-main: that area is itself a button, and buttons must not nest. */}
       {replacedBy && (
         <button type="button" className="link small replaced" onClick={() => onJump(replacedBy.id)}>
-          Replaced by message {replacedBy.message}: “{replacedBy.quote?.text}”
+          {replacedBy.message
+            ? <>Replaced by message {replacedBy.message}: “{replacedBy.quote?.text}”</>
+            : <>Replaced in the client&apos;s reply: “{replacedBy.replyQuote?.text}”</>}
         </button>
       )}
       {p.label === "missing" ? (

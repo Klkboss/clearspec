@@ -256,6 +256,11 @@ describe("supersession", () => {
     expect(fieldText(composeBrief(r.points).find((f) => f.dimension === 2)!)).toBe("5 pages");
   });
 
+  it("dates compare with their month: 1 June then 1 July is a change, not a restatement", async () => {
+    const r = await analyzeInput(wa(["Priya", "Website, deadline 1 June 2027"], ["Priya", "Sorry, deadline 1 July 2027"]));
+    expect(byQuote(r, "1 June 2027")).toMatchObject({ label: "superseded", supersededBy: byQuote(r, "1 July 2027")!.id });
+  });
+
   it("a different budget in a later message replaces the earlier one, and the ruled-out amount is not a fact", async () => {
     const r = await analyzeInput(wa(["Ritu", "Website for our NGO. Budget ₹60,000"], ["Ritu", "Budget is now ₹80,000, not ₹60,000"]));
     const budget = facts(r).filter((p) => p.dimension === 7);

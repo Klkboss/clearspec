@@ -1,7 +1,7 @@
 import type { DiscardedPoint, DimensionId, Point } from "../types";
 import { GROUPS } from "../engine/lexicon";
-import { APPROX, findVagueTerms, markUncertain, triggerOn } from "../engine/rules";
-import { DATE_RE, DURATION_RE, MONEY_RE, COUNT_RE, hasMatch, phraseRegex } from "../engine/patterns";
+import { APPROX, findVagueTerms, markUncertain, perBefore, triggerOn } from "../engine/rules";
+import { DATE_RE, DURATION_RE, MONEY_RE, COUNT_RE, findAll, hasMatch, phraseRegex } from "../engine/patterns";
 import { verifyQuote } from "./verify";
 
 export interface CandidatePoint {
@@ -38,6 +38,10 @@ export function applyLabelRules(
   const discarded: DiscardedPoint[] = [];
 
   for (const c of candidates) {
+    if (!c.quote.trim()) {
+      discarded.push({ claim: c.claim, quote: c.quote, reason: "No quote: the AI named a point the text does not state." });
+      continue;
+    }
     const v = verifyQuote(original, c.quote);
     if (!v.quote) {
       discarded.push({
@@ -45,6 +49,13 @@ export function applyLabelRules(
         quote: c.quote,
         reason: `Quote not found in the request (best match ${(v.score * 100).toFixed(0)}%).`,
       });
+      continue;
+    }
+
+    // "1 point per ₹100": every amount in the quote is a rate's divisor, so this is no budget.
+    const money = c.dimension === 7 ? findAll(MONEY_RE, v.quote.text) : [];
+    if (money.length && money.every((m) => perBefore(original, v.quote!.start + m.start))) {
+      discarded.push({ claim: c.claim, quote: c.quote, reason: "A rate (“per …”), not the project budget." });
       continue;
     }
 

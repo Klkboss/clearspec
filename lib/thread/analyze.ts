@@ -1,7 +1,7 @@
 import type { AnalysisResult, DiscardedPoint, Message, Point } from "../types";
 import { analyze, MAX_INPUT, type AnalyzeOptions } from "../analyze";
 import { addMissing, rankQuestions, readiness } from "../compose/assemble";
-import { findConflicts } from "../engine/rules";
+import { findConflicts, partsAsDeliverables, RATE_WORD_RE } from "../engine/rules";
 import { trimQuote, verifyQuote } from "../verify/verify";
 import type { ThreadCandidate, ThreadPromptMessage } from "../llm/extract";
 import { chunks, splitThread, type SplitOptions } from "./split";
@@ -41,24 +41,29 @@ const CORRECTION = /\b(?:actually|instead|change[ds]?\b.{0,30}?\bto|make it|scra
 const NEG_BEFORE = /\b(?:not|no|instead of|rather than)\s+(?:an?\s+|the\s+)?$/i;
 const NEG_AFTER = /^\s*(?:nahi|nahin|nai)\b/i;
 
-const negated = (body: string, start: number, end: number) => NEG_BEFORE.test(body.slice(Math.max(0, start - 20), start)) || NEG_AFTER.test(body.slice(end, end + 8));
+export const negated = (body: string, start: number, end: number) => NEG_BEFORE.test(body.slice(Math.max(0, start - 20), start)) || NEG_AFTER.test(body.slice(end, end + 8));
 
 const COUNT_UNIT = /\b\d+(?:\s*(?:-|–|to)\s*\d+)?\s+([a-z]+)/i;
 
 /** Dimensions that hold one value, so a later value replaces an earlier one. Lists (pages, features…) only change on an explicit correction. */
 export function slot(p: Point): string | null {
   if (p.dimension === 6) return "deadline";
-  if (p.dimension === 7) return "budget";
+  // A per-unit price ("₹1,500 per episode") and a total budget are different values: neither replaces the other.
+  if (p.dimension === 7) return p.quote && RATE_WORD_RE.test(p.quote.text) ? "rate" : "budget";
   const unit = p.dimension === 2 && p.quote ? COUNT_UNIT.exec(p.quote.text)?.[1] : undefined;
   return unit ? `count:${unit.toLowerCase().replace(/s$/, "")}` : null;
 }
 
-/** "₹80,000" → "80000", "20 Jan 2027" and "20 January 2027" → "202027"; text without digits compares as words. */
-const valueKey = (p: Point) => {
+/** "₹80,000" → "80000", "20 Jan 2027" and "20 January 2027" → "jan202027" (the month counts: 1 June ≠ 1 July); text without digits compares as words. */
+export const valueKey = (p: Point) => {
   const t = (p.quote?.text ?? p.claim).toLowerCase();
-  return t.replace(/\D/g, "") || t.replace(/\s+/g, " ").trim();
+  const digits = t.replace(/\D/g, "");
+  const months = t.match(/\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/g)?.join("") ?? "";
+  return digits ? months + digits : t.replace(/\s+/g, " ").trim();
 };
 const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
+/** The question when a later, less certain value meets a confirmed one. */
+export const whichOf = (first: string, then: string) => `You first said “${first}”, then “${then}”. Which should we plan for?`;
 /** Conflicting wishes found by wording ("simple" vs "premium") are about scope, not a value, so supersession leaves them alone. */
 const wording = (p: Point) => p.claim.startsWith("Conflicting");
 
@@ -87,7 +92,7 @@ function supersede(points: Point[], body: (n: number) => string) {
     } else if (p.label === "unclear" && s) {
       for (const q of earlier) {
         if (q.label !== "confirmed" || slot(q) !== s) continue;
-        const question = `You first said “${q.quote!.text}”, then “${p.quote!.text}”. Which should we plan for?`;
+        const question = whichOf(q.quote!.text, p.quote!.text);
         Object.assign(q, { label: "unclear", conflictWith: p.id, question, why: `Message ${p.message} is less certain: “${p.quote!.text}”.` });
         p.question ??= question;
       }
@@ -204,6 +209,8 @@ export async function analyzeInput(input: string, topts: ThreadOptions = {}, opt
   // As in a single request, the clash replaces the plain vague-term point on the same words.
   const clash = new Set(cross.map((c) => `${c.quote!.start}:${c.quote!.end}`));
   points = [...points.filter((p) => !(p.vagueTerm && clash.has(`${p.quote!.start}:${p.quote!.end}`))), ...cross];
+  // "Add a blog" in message 5 of a thread about a website: a deliverable, like in one request.
+  points = partsAsDeliverables(points, text);
 
   if (split.kind === "document") disagree(points);
   else supersede(points, body);

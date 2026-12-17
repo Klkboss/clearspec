@@ -1,6 +1,6 @@
 # ClearSpec thread evaluation
 
-Run: 2026-12-16T22:00:42.228Z · set: threads (17 threads, 91 gold facts) · mode: AI + rules (gemma-4-26b-a4b-it), full AI runs 17/17
+Run: 2026-12-17T08:38:15.033Z · set: threads (17 threads, 91 gold facts) · mode: AI + rules (gemma-4-26b-a4b-it), full AI runs 17/17
 
 | Metric | Result | Target |
 | --- | --- | --- |
@@ -16,7 +16,7 @@ Run: 2026-12-16T22:00:42.228Z · set: threads (17 threads, 91 gold facts) · mod
 | Acknowledged proposals found as Unclear, agreed in the right message | 80.0% (8/10) | — |
 | Gold facts found (any label) | 97.8% (89/91) | — |
 | Status accuracy (gold label and link) | 96.7% (88/91) | — |
-| Thread analysis time, mean / p95 / max | 2255 / 3953 / 3953 ms | p95 < 20 s |
+| Thread analysis time, mean / p95 / max | 1924 / 3374 / 3374 ms | p95 < 20 s |
 
 | # | Case | Mode | Messages | Misses |
 | --- | --- | --- | --- | --- |

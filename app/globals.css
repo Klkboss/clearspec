@@ -1389,3 +1389,12 @@ h1 span {
 .replaced {
   text-align: left;
 }
+
+/* Applied client replies, marked like the request */
+.reply-text {
+  margin-bottom: 14px;
+}
+.reply-text .original {
+  font-size: 18px;
+  line-height: 32px;
+}

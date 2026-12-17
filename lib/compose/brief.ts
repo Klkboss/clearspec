@@ -70,7 +70,8 @@ export function questionsMessage(questions: Question[], greeting = "Hi! Thanks f
   return `${greeting} A few quick questions so we build exactly what you need:\n\n${lines.join("\n")}\n\nThanks!`;
 }
 
-export function briefMarkdown(fields: BriefField[], checklist: { text: string }[], questions: Question[], original: string): string {
+/** `changes`: the change log as lines ("Changed: 4 pages → 6 pages (client: “6 pages”)"); the section is left out when empty. */
+export function briefMarkdown(fields: BriefField[], checklist: { text: string }[], questions: Question[], original: string, changes: string[] = []): string {
   const rows = fields.map((f) => `| ${f.field} | ${fieldText(f).replace(/\|/g, "\\|")}${f.override ? " _(edited)_" : f.byYou ? " _(confirmed by you)_" : f.fromReply ? " _(client reply)_" : ""} |`);
   const out = [
     "# Project brief (draft)",
@@ -89,6 +90,7 @@ export function briefMarkdown(fields: BriefField[], checklist: { text: string }[
     "",
     ...questions.map((q, i) => `${i + 1}. **${pLabel(q.priority)}** ${q.text}`),
     "",
+    ...(changes.length ? ["## Changes from the client's reply", "", ...changes.map((c) => `- ${c}`), ""] : []),
     "## Original request",
     "",
     ...original.split("\n").map((l) => `> ${l}`),
@@ -97,7 +99,7 @@ export function briefMarkdown(fields: BriefField[], checklist: { text: string }[
   return out.join("\n");
 }
 
-export function briefPlainText(fields: BriefField[], checklist: { text: string }[]): string {
+export function briefPlainText(fields: BriefField[], checklist: { text: string }[], changes: string[] = []): string {
   return [
     "PROJECT BRIEF (DRAFT)",
     "",
@@ -105,5 +107,6 @@ export function briefPlainText(fields: BriefField[], checklist: { text: string }
     "",
     "DELIVERABLES CHECKLIST",
     ...(checklist.length ? checklist.map((c) => `[ ] ${c.text}`) : ["[ ] To be confirmed"]),
+    ...(changes.length ? ["", "CHANGES FROM THE CLIENT'S REPLY", ...changes.map((c) => `- ${c}`)] : []),
   ].join("\n");
 }

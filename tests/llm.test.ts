@@ -9,6 +9,7 @@ import { auditBrief } from "../lib/audit";
 let server: Server;
 let base = "";
 let limited = 0;
+const shapeCalls: string[] = [];
 beforeAll(async () => {
   server = createServer((req, res) => {
     if (req.url?.startsWith("/hang/")) return; // never answers
@@ -22,6 +23,26 @@ beforeAll(async () => {
       return res.end('{"error":{"message":"internal provider detail"}}');
     }
     res.writeHead(200, { "Content-Type": "application/json" });
+    // Valid JSON in the wrong shape (a label that does not exist) until the call is in json_object mode.
+    if (req.url?.startsWith("/shape/")) {
+      let body = "";
+      req.on("data", (c) => (body += c));
+      req.on("end", () => {
+        const plain = JSON.parse(body).response_format.type === "json_object";
+        shapeCalls.push(plain ? "json_object" : "json_schema");
+        const point = { dimension: 2, label: plain ? "confirmed" : "missing", claim: "Deliverables: 12 pages", quote: "12 pages", why: null };
+        res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ points: [point] }) } }] }));
+      });
+      return;
+    }
+    // A placeholder point with an empty quote, beside a real one.
+    if (req.url?.startsWith("/empty/")) {
+      const points = [
+        { dimension: 1, label: "unclear", claim: "Project type & goal", quote: "", why: "Not stated." },
+        { dimension: 2, label: "confirmed", claim: "Deliverables: 12 pages", quote: "12 pages", why: null },
+      ];
+      return res.end(JSON.stringify({ choices: [{ message: { content: JSON.stringify({ points }) } }] }));
+    }
     res.end(JSON.stringify({ choices: [{ message: { content: '{"points":[]}' } }] }));
   });
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
@@ -59,6 +80,24 @@ describe("LLM adapter", () => {
     await expect(extractThreadWithLlm(cfg("/busy-once", 3000), msgs)).resolves.toEqual([]);
     expect(limited).toBe(2);
     expect(Date.now() - t0).toBeGreaterThanOrEqual(900);
+  });
+  it("a reply in the wrong shape is retried once in json_object mode, within the deadline", async () => {
+    const t0 = Date.now();
+    await expect(extractWithLlm(cfg("/shape", 3000), "Make it 12 pages")).resolves.toEqual([
+      { dimension: 2, label: "confirmed", claim: "Deliverables: 12 pages", quote: "12 pages", why: null },
+    ]);
+    expect(shapeCalls).toEqual(["json_schema", "json_object"]);
+    expect(Date.now() - t0).toBeLessThan(3000);
+    // Too little time left for a retry: the format error, not a second call.
+    shapeCalls.length = 0;
+    await expect(extractWithLlm(cfg("/shape", 1), "Make it 12 pages")).rejects.toThrow();
+    expect(shapeCalls.length).toBeLessThanOrEqual(1);
+  });
+  it("an empty-quote point is discarded with a reason, not a format failure, and the rest is kept", async () => {
+    const r = await analyze("Make it 12 pages", { propose: (t) => extractWithLlm(cfg("/empty"), t) });
+    expect(r.mode).toBe("full");
+    expect(r.discarded).toEqual([{ claim: "Project type & goal", quote: "", reason: "No quote: the AI named a point the text does not state." }]);
+    expect(r.points.find((p) => p.quote?.text === "12 pages")?.label).toBe("confirmed");
   });
   it("accepts a well-formed reply", async () => {
     await expect(extractWithLlm(cfg("/ok"), "Build a website")).resolves.toEqual([]);
