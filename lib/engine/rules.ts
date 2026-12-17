@@ -10,6 +10,7 @@ import {
   NAMED_PAGE_RE,
   dropOverlaps,
   findAll,
+  hasMatch,
   phraseRegex,
   type Span,
 } from "./patterns";
@@ -54,6 +55,29 @@ const PROJECT_TYPES: Record<string, string> = {
   "browser extension": "Browser extension",
   "landing pages": "Landing pages",
 };
+
+// ---- A part of a bigger project ("an online store … maybe a blog") is a deliverable, not the project type ----
+/** Project types that are often one part of a bigger project. Gallery, FAQ and shop sections are never project types. */
+const PART_TYPES: Record<string, string> = { blog: "Blog", blogs: "Blog", portfolio: "Portfolio" };
+const PART_RE = phraseRegex(Object.keys(PART_TYPES));
+const MAIN_RE = phraseRegex(Object.keys(PROJECT_TYPES).filter((k) => !(k in PART_TYPES)));
+/** A project-type point that only names a part ("blog", or an AI quote "Yes to the blog"), not a whole project ("Portfolio site"). */
+export const isPartType = (p: Point) => p.dimension === 1 && !!p.quote && hasMatch(PART_RE, p.quote.text) && !hasMatch(MAIN_RE, p.quote.text);
+/** The same words as a deliverable: "Project type: Blog" → "Deliverable: Blog". */
+export const asPart = (p: Point): Point => {
+  const word = findAll(PART_RE, p.quote!.text)[0].text.toLowerCase();
+  return { ...p, dimension: 2, claim: `Deliverable: ${PART_TYPES[word]}` };
+};
+/**
+ * A blog or portfolio is the project type only when it is the main thing asked for. With another project type in
+ * `text` ("An online store … Maybe a blog"), it is a deliverable of that project; "Portfolio website" (the part word right
+ * before the project) is still the project. Offsets are in `text`, so a thread passes the whole thread.
+ */
+export function partsAsDeliverables(points: Point[], text: string): Point[] {
+  const mains = points.filter((p) => p.dimension === 1 && p.quote && p.label !== "missing" && !isPartType(p));
+  const names = (p: Point, m: Point) => p.quote!.end <= m.quote!.start && /^[\s-]*$/.test(text.slice(p.quote!.end, m.quote!.start));
+  return points.map((p) => (isPartType(p) && mains.length && !mains.some((m) => names(p, m)) ? asPart(p) : p));
+}
 
 const FEATURES: Record<string, string> = {
   "contact form": "Contact form",
@@ -132,6 +156,13 @@ const PLATFORMS: Record<string, string> = {
   "existing site": "Existing website",
   "existing website": "Existing website",
 };
+
+/** How many separate items (project types, features, platforms, pages, counts) `text` names: "Maybe a newsletter, maybe a photo gallery, maybe live chat" names 3. */
+export function itemCount(text: string): number {
+  const vocab = phraseRegex([...Object.keys(PROJECT_TYPES), ...Object.keys(FEATURES), ...Object.keys(PLATFORMS)]);
+  const spans = [...findAll(COUNT_RE, text), ...findAll(NAMED_PAGE_RE, text), ...findAll(vocab, text)];
+  return dropOverlaps(spans.sort((a, b) => b.end - b.start - (a.end - a.start))).length;
+}
 
 const HOSTING = ["domain", "hosting", "server", "deploy", "deployment", "aws", "vercel", "netlify", "godaddy", "hostinger"];
 const DONE = [
@@ -256,13 +287,16 @@ export function runRules(text: string): Point[] {
 
   for (const s of dropOverlaps(findAll(MONEY_RE, text))) {
     // Skip numbers that are really counts or dates ("50 products" never matches MONEY_RE without a unit).
+    if (perBefore(text, s.start)) continue; // "1 point per ₹100": a rate's divisor, not a price
     // "around ₹40,000" is still a figure: one Confirmed point quoting the approximation word too.
+    // "₹1,500 per episode" is a per-unit price: quoted with its unit, so it never reads as a total.
     const before = APPROX_BEFORE_RE.exec(text.slice(0, s.start))?.[0].length ?? 0;
+    const rate = RATE_AFTER_RE.exec(text.slice(s.end))?.[0].length ?? 0;
     const after = before ? 0 : (APPROX_AFTER_RE.exec(text.slice(s.end))?.[0].length ?? 0);
-    if (before || after) {
-      const [start, end] = [s.start - before, s.end + after];
-      points.push(point(7, "confirmed", `Budget: about ${s.text}`, { start, end, text: text.slice(start, end) }, { why: APPROX_MONEY_WHY }));
-    } else points.push(point(7, "confirmed", `Budget: ${s.text}`, s));
+    const [start, end] = [s.start - before, s.end + Math.max(rate, after)];
+    const value = text.slice(s.start, s.end + rate);
+    if (before || after) points.push(point(7, "confirmed", `Budget: about ${value}`, { start, end, text: text.slice(start, end) }, { why: APPROX_MONEY_WHY }));
+    else points.push(point(7, "confirmed", `Budget: ${value}`, { start, end, text: text.slice(start, end) }));
   }
 
   for (const s of dropOverlaps(findAll(AUDIENCE_RE, text))) {
@@ -319,7 +353,15 @@ export const UNCERTAINTY = [
   "might", "probably", "perhaps", "tentative", "tentatively", "i think", "ideally", "hopefully", "subject to change",
   "pata nahi", "dekhte hain", "baad mein batayenge", "abhi decide nahi",
   "shayad", "pakka nahi", "confirm nahi", "sure nahi", "dekhenge",
+  "or so", "still checking", "still deciding", "we will see", "we'll see", "might slip", "could be",
 ];
+/** Money right after "per" / "each" / "har" ("1 point per ₹100") is a rate's divisor, never a budget. */
+const PER_BEFORE_RE = /(?<![\p{L}\p{N}])(?:per|each|har)\s*$/iu;
+export const perBefore = (text: string, start: number) => PER_BEFORE_RE.test(text.slice(Math.max(0, start - 8), start));
+/** "per episode", "each", "har page" right after an amount: the amount is a per-unit rate, not a total. */
+export const RATE_AFTER_RE = /^\s*(?:(?:per|har)\s+[\p{L}]+|each)(?![\p{L}\p{N}])/iu;
+export const RATE_WORD_RE = /(?<![\p{L}\p{N}])(?:per|each|har)(?![\p{L}\p{N}])/iu;
+
 /** Approximation words: a hedge only right before a number, and only for counts and deadlines ("around ₹50,000" is a Confirmed approximate budget). */
 export const APPROX = ["around", "approx", "approximately", "roughly", "lagbhag"];
 const UNCERTAINTY_RE = phraseRegex(UNCERTAINTY);

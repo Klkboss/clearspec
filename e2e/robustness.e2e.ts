@@ -371,7 +371,7 @@ test.describe("refresh and Back", () => {
     await page.addInitScript(() => {
       if (sessionStorage.getItem("test:broken")) return;
       sessionStorage.setItem("test:broken", "1");
-      sessionStorage.setItem("clearspec:page", JSON.stringify({ view: "result", result: { original: "x" } }));
+      sessionStorage.setItem("clearspec:page-v2", JSON.stringify({ view: "result", result: { original: "x" } }));
     });
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Something went wrong on this page." })).toBeVisible();

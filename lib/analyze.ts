@@ -1,5 +1,5 @@
 import type { AnalysisResult } from "./types";
-import { runRules, resetIds, markUncertain } from "./engine/rules";
+import { runRules, resetIds, markUncertain, partsAsDeliverables } from "./engine/rules";
 import { applyLabelRules, dropBareDoubts, resetLabelIds, type CandidatePoint } from "./verify/labels";
 import { addMissing, mergePoints, rankQuestions, readiness } from "./compose/assemble";
 import { trimQuote } from "./verify/verify";
@@ -42,7 +42,8 @@ export async function analyze(input: string, opts: AnalyzeOptions = {}): Promise
   }
 
   // Hedges are read before the merge, so a hedged value and the AI's overlapping doubt become one Unclear point.
-  const proposed = [...rulePoints, ...llmPoints];
+  // Rules and AI alike: "maybe a blog" in an online-store request is a deliverable, so both readings land on one dimension.
+  const proposed = partsAsDeliverables([...rulePoints, ...llmPoints], original);
   const marked = markUncertain(original, proposed);
   const hedged = new Set(marked.filter((p, i) => p.label !== proposed[i].label).map((p) => p.id));
   const bare = dropBareDoubts(original, marked);

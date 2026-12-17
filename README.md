@@ -18,7 +18,7 @@ Freelancers and small teams often get requests like *"Build a modern website qui
 
 Everything is editable: relabel points, edit text, delete points, or add answers you got on a call (marked *Confirmed by you*, never presented as part of the request). Each brief line links back to the points it came from; hover a point to see its words in the request, or move through the points with ↑/↓.
 
-When the client answers, paste the reply under **Client replied?** It is checked the same way, so only points the reply clearly confirms move to Confirmed (marked *From client reply*), and a change log shows what changed.
+When the client answers, paste the reply under **Client replied?** It is checked the same way, so only points the reply clearly confirms move to Confirmed (marked *From client reply*). A firm new value replaces a confirmed one ("make it 6 pages, not 4" strikes through 4 pages), a value the client rules out is removed, and a hedged one ("maybe ₹45,000") makes both Unclear with a question. The reply is shown with the same marks, and a change log ("Changed: 4 pages → 6 pages") shows what changed; it is included in the copied and downloaded brief.
 
 Team **2611uday.chahal**: Uday Chahal, Kushagra Chauhan.
 
