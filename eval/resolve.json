@@ -99,7 +99,7 @@
     "request": "Mobile app for food delivery on iOS and Android. 8 screens. Deadline 1 May 2027. Budget around $10,000.",
     "reply": "Let's do iOS only for now, not Android. Budget is $12,000.",
     "expect": [
-      { "kind": "changed", "dimension": 9, "from": "Android", "to": "iOS", "log": "Changed: Android → iOS" },
+      { "kind": "removed", "dimension": 9, "from": "Android", "log": "Removed: Android" },
       { "kind": "changed", "dimension": 7, "from": "around $10,000", "to": "$12,000", "log": "Changed: about $10,000 → $12,000" }
     ],
     "notFacts": ["Android"],
@@ -137,7 +137,7 @@
     "id": 11,
     "request": "An online store with 3 pages: home, shop and contact. Maybe a blog. Budget ₹60,000.",
     "reply": "Yes to the blog. Loyalty program: customers earn 1 point per ₹100 spent.",
-    "expect": [{ "kind": "upgraded", "dimension": 1, "from": "blog", "to": "blog" }],
+    "expect": [{ "kind": "upgraded", "dimension": 2, "from": "blog", "to": "blog" }],
     "notFacts": ["₹100"],
     "spec": [{ "dimension": 7, "has": ["₹60,000"], "not": ["₹100"] }],
     "tests": "A rate inside a feature description ('per ₹100') is not a budget and must not replace the confirmed one"
