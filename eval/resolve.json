@@ -1,0 +1,203 @@
+[
+  {
+    "id": 1,
+    "request": "We need a website for our dental clinic with 4 pages: home, services, team and contact. Budget ₹50,000. Launch by 15 March 2027.",
+    "reply": "Actually make it 6 pages, not 4. Add an FAQ page.",
+    "expect": [
+      { "kind": "changed", "dimension": 2, "from": "4 pages", "to": "6 pages", "log": "Changed: 4 pages → 6 pages" },
+      { "kind": "added", "dimension": 2, "to": "FAQ page" }
+    ],
+    "notFacts": [],
+    "spec": [{ "dimension": 2, "has": ["6 pages", "FAQ page"], "not": ["4 pages"] }],
+    "tests": "The brief's own example: a new page count replaces the confirmed one; an added page is a new fact, not a change"
+  },
+  {
+    "id": 2,
+    "request": "Website for a dentist, 5 pages, budget ₹50,000, deadline 1 June 2027.",
+    "reply": "Budget is ₹80,000 now, not ₹50,000. Deadline is now 1 July 2027. Please also add online booking.",
+    "expect": [
+      { "kind": "changed", "dimension": 7, "from": "₹50,000", "to": "₹80,000", "log": "Changed: ₹50,000 → ₹80,000" },
+      { "kind": "changed", "dimension": 6, "from": "1 June 2027", "to": "1 July 2027", "log": "Changed: 1 June 2027 → 1 July 2027" },
+      { "kind": "added", "dimension": 3, "to": "online booking" }
+    ],
+    "notFacts": ["₹50,000"],
+    "spec": [
+      { "dimension": 7, "has": ["₹80,000"], "not": ["₹50,000"] },
+      { "dimension": 6, "has": ["1 July 2027"], "not": ["1 June 2027"] }
+    ],
+    "tests": "Two one-value changes in one reply; the ruled-out old value in the reply ('not ₹50,000') is not a fact"
+  },
+  {
+    "id": 3,
+    "request": "Website for my salon, 5 pages, budget ₹30,000. Deadline 1 March 2027.",
+    "reply": "Maybe the budget could go up to ₹45,000, not sure yet.",
+    "expect": [{ "kind": "hedged", "dimension": 7, "from": "₹30,000", "to": "₹45,000" }],
+    "notFacts": ["₹45,000"],
+    "spec": [{ "dimension": 7, "has": ["To be confirmed"], "not": ["₹30,000", "₹45,000"] }],
+    "tests": "A hedged new value does not replace the confirmed one: both become Unclear and point at each other, the budget is To be confirmed"
+  },
+  {
+    "id": 4,
+    "request": "We need 10 screens for an Android app. Deadline 1 June 2027. Budget $5,000.",
+    "reply": "Probably closer to 12 screens, we are still deciding. We can push the deadline to 15 July 2027.",
+    "expect": [
+      { "kind": "hedged", "dimension": 2, "from": "10 screens", "to": "12 screens" },
+      { "kind": "changed", "dimension": 6, "from": "1 June 2027", "to": "15 July 2027", "log": "Changed: 1 June 2027 → 15 July 2027" }
+    ],
+    "notFacts": ["12 screens"],
+    "spec": [
+      { "dimension": 2, "has": ["To be confirmed"], "not": ["10 screens", "12 screens"] },
+      { "dimension": 6, "has": ["15 July 2027"], "not": ["1 June 2027"] }
+    ],
+    "tests": "Hedged count beside a firm date change with no correction word ('push the deadline to')"
+  },
+  {
+    "id": 5,
+    "request": "Website for our restaurant with a menu page and a contact form. Maybe a newsletter, maybe a photo gallery, maybe live chat. Deadline 1 April 2027.",
+    "reply": "Yes to the gallery and the live chat.",
+    "expect": [
+      { "kind": "upgraded", "dimension": 3, "from": "gallery", "to": "gallery" },
+      { "kind": "upgraded", "dimension": 3, "from": "live chat", "to": "live chat" }
+    ],
+    "notFacts": [],
+    "spec": [{ "dimension": 3, "has": ["Gallery", "Live chat", "Contact form"], "not": ["Newsletter"] }],
+    "tests": "Three open points on one dimension, answered out of order: each reply point closes the point it names; the newsletter stays open"
+  },
+  {
+    "id": 6,
+    "request": "Website for my cafe. It should look modern and feel premium. Need it ASAP, ideally before Diwali.",
+    "reply": "Launch on 25 October 2027. Our customers are students and young professionals.",
+    "expect": [
+      { "kind": "upgraded", "dimension": 6, "from": "ASAP", "to": "25 October 2027" },
+      { "kind": "upgraded", "dimension": 6, "from": "before Diwali", "to": "25 October 2027" },
+      { "kind": "upgraded", "dimension": 8, "from": null, "to": "customers" }
+    ],
+    "notFacts": [],
+    "spec": [
+      { "dimension": 6, "has": ["25 October 2027"], "not": [] },
+      { "dimension": 5, "has": ["To be confirmed"], "not": [] }
+    ],
+    "tests": "One date answers both open deadline points (one-value slot); a Missing dimension is filled; design words stay open"
+  },
+  {
+    "id": 7,
+    "request": "Corporate website, 10 pages, deadline 31 May 2027, budget $4,000, built on WordPress.",
+    "reply": "Please build it on Webflow, not WordPress. 12 pages, not 10.",
+    "expect": [
+      { "kind": "changed", "dimension": 9, "from": "WordPress", "to": "Webflow", "log": "Changed: WordPress → Webflow" },
+      { "kind": "changed", "dimension": 2, "from": "10 pages", "to": "12 pages", "log": "Changed: 10 pages → 12 pages" }
+    ],
+    "notFacts": ["WordPress"],
+    "spec": [
+      { "dimension": 9, "has": ["Webflow"], "not": ["WordPress"] },
+      { "dimension": 2, "has": ["12 pages"], "not": ["10 pages"] }
+    ],
+    "tests": "A list dimension changes only when the reply rules out the old value by name ('not WordPress')"
+  },
+  {
+    "id": 8,
+    "request": "Mobile app for food delivery on iOS and Android. 8 screens. Deadline 1 May 2027. Budget around $10,000.",
+    "reply": "Let's do iOS only for now, not Android. Budget is $12,000.",
+    "expect": [
+      { "kind": "changed", "dimension": 9, "from": "Android", "to": "iOS", "log": "Changed: Android → iOS" },
+      { "kind": "changed", "dimension": 7, "from": "around $10,000", "to": "$12,000", "log": "Changed: about $10,000 → $12,000" }
+    ],
+    "notFacts": ["Android"],
+    "spec": [
+      { "dimension": 9, "has": ["iOS"], "not": ["Android"] },
+      { "dimension": 7, "has": ["$12,000"], "not": ["$10,000"] }
+    ],
+    "tests": "Dropping one platform; the restated iOS is neither duplicated nor superseded; an approximate budget is replaced by a firm one"
+  },
+  {
+    "id": 9,
+    "request": "Portfolio website, 5 pages, budget ₹25,000, deadline 10 March 2027. Content: I'll write the copy.",
+    "reply": "Deadline 10 March 2027 works and the budget is ₹25,000, final.",
+    "expect": [],
+    "notFacts": [],
+    "spec": [
+      { "dimension": 6, "has": ["10 March 2027"], "not": [] },
+      { "dimension": 7, "has": ["₹25,000"], "not": [] }
+    ],
+    "tests": "Restating confirmed values changes nothing: no supersession, no duplicate, empty change log"
+  },
+  {
+    "id": 10,
+    "request": "Website chahiye bakery ke liye, 4 pages, budget ₹40,000.",
+    "reply": "4 nahi, 6 pages chahiye. Budget same rahega.",
+    "expect": [{ "kind": "changed", "dimension": 2, "from": "4 pages", "to": "6 pages", "log": "Changed: 4 pages → 6 pages" }],
+    "notFacts": [],
+    "spec": [
+      { "dimension": 2, "has": ["6 pages"], "not": ["4 pages"] },
+      { "dimension": 7, "has": ["₹40,000"], "not": [] }
+    ],
+    "tests": "Hinglish correction ('4 nahi'); 'budget same rahega' keeps the budget"
+  },
+  {
+    "id": 11,
+    "request": "An online store with 3 pages: home, shop and contact. Maybe a blog. Budget ₹60,000.",
+    "reply": "Yes to the blog. Loyalty program: customers earn 1 point per ₹100 spent.",
+    "expect": [{ "kind": "upgraded", "dimension": 1, "from": "blog", "to": "blog" }],
+    "notFacts": ["₹100"],
+    "spec": [{ "dimension": 7, "has": ["₹60,000"], "not": ["₹100"] }],
+    "tests": "A rate inside a feature description ('per ₹100') is not a budget and must not replace the confirmed one"
+  },
+  {
+    "id": 12,
+    "request": "Website for my bakery with a blog and a gallery. Budget ₹35,000.",
+    "reply": "Add a contact form too, not sure about the gallery yet.",
+    "expect": [
+      { "kind": "added", "dimension": 3, "to": "contact form" },
+      { "kind": "hedged", "dimension": 3, "from": "gallery", "to": "gallery" }
+    ],
+    "notFacts": ["gallery"],
+    "spec": [{ "dimension": 3, "has": ["Contact form"], "not": ["Gallery"] }],
+    "tests": "A doubt about a confirmed list item makes it Unclear; 'not' near another item is not a correction, so nothing is superseded"
+  },
+  {
+    "id": 13,
+    "request": "Portfolio site, 6 pages. Deadline end of next month. Budget ₹25,000. Audience: art directors.",
+    "reply": "Deadline is 30 January 2027. Make it 8 pages, not 6. Also add a contact form.",
+    "expect": [
+      { "kind": "upgraded", "dimension": 6, "from": "next month", "to": "30 January 2027" },
+      { "kind": "changed", "dimension": 2, "from": "6 pages", "to": "8 pages", "log": "Changed: 6 pages → 8 pages" },
+      { "kind": "added", "dimension": 3, "to": "contact form" }
+    ],
+    "notFacts": [],
+    "spec": [
+      { "dimension": 6, "has": ["30 January 2027"], "not": [] },
+      { "dimension": 2, "has": ["8 pages"], "not": ["6 pages"] }
+    ],
+    "tests": "Upgrade, change and addition in one reply"
+  },
+  {
+    "id": 14,
+    "request": "Need a website for my bakery, deadline before Diwali, budget is flexible.",
+    "reply": "Sometime next month is fine, budget is flexible.",
+    "expect": [
+      { "kind": "open", "dimension": 6, "from": "before Diwali", "to": "next month" },
+      { "kind": "open", "dimension": 7, "from": "flexible", "to": "flexible" }
+    ],
+    "notFacts": ["next month", "flexible"],
+    "spec": [
+      { "dimension": 6, "has": ["To be confirmed"], "not": [] },
+      { "dimension": 7, "has": ["To be confirmed"], "not": [] }
+    ],
+    "tests": "A vague reply closes nothing and is logged as still open"
+  },
+  {
+    "id": 15,
+    "request": "Website for my salon, 5 pages, budget ₹30,000. Deadline 1 March 2027.",
+    "reply": "The budget could be ₹40,000 or so, still checking with my partner. The deadline might slip to April, we will see.",
+    "expect": [
+      { "kind": "hedged", "dimension": 7, "from": "₹30,000", "to": "₹40,000" },
+      { "kind": "hedged", "dimension": 6, "from": "1 March 2027", "to": "April" }
+    ],
+    "notFacts": ["₹40,000", "April"],
+    "spec": [
+      { "dimension": 7, "has": ["To be confirmed"], "not": ["₹30,000", "₹40,000"] },
+      { "dimension": 6, "has": ["To be confirmed"], "not": ["1 March 2027"] }
+    ],
+    "tests": "Hedges without 'maybe' or 'not sure' ('or so', 'still checking', 'might slip'): a soft new value must not overwrite a confirmed one"
+  }
+]
