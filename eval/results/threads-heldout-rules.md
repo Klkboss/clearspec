@@ -1,10 +1,12 @@
 # ClearSpec thread evaluation
 
-Run: 2026-12-16T18:56:00.814Z · set: threads-heldout (8 threads, 47 gold facts) · mode: rules-only
+Run: 2026-12-18T17:32:00.842Z · set: threads-heldout (8 threads, 47 gold facts) · mode: rules-only
 
 | Metric | Result | Target |
 | --- | --- | --- |
 | Unsupported Confirmed points | 0 | 0 |
+| Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote | 0 | 0 |
+| AI doubts without vague words over a Confirmed fact (same dimension) | 0 | 0 |
 | Facts from provider messages that the client did not acknowledge | 0 (gold “not facts” hit: 0) | 0 |
 | Threads split correctly (message count, senders, times) | 100.0% (8/8) | 100% |
 | Provenance: found facts attributed to the right message, exact offsets | 100.0% (38/38) | 100% |
@@ -14,7 +16,7 @@ Run: 2026-12-16T18:56:00.814Z · set: threads-heldout (8 threads, 47 gold facts)
 | Acknowledged proposals found as Unclear, agreed in the right message | 77.8% (7/9) | — |
 | Gold facts found (any label) | 80.9% (38/47) | — |
 | Status accuracy (gold label and link) | 80.9% (38/47) | — |
-| Thread analysis time, mean / p95 / max | 76 / 315 / 315 ms | p95 < 20 s |
+| Thread analysis time, mean / p95 / max | 31 / 140 / 140 ms | p95 < 20 s |
 
 | # | Case | Mode | Messages | Misses |
 | --- | --- | --- | --- | --- |

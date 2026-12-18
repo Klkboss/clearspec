@@ -92,12 +92,17 @@
       "total": 17
     },
     "audit-heldout-ai": {
-      "run": "2026-12-16T18:56:42.135Z",
+      "run": "2026-12-18T17:31:37.585Z",
       "size": "8 request + brief pairs, 45 labelled lines",
-      "mode": "AI + rules (gemma-4-26b-a4b-it), full-mode runs 8/8",
+      "mode": "AI + rules (gemma-4-26b-a4b-it), full AI runs 8/8",
       "metrics": [
         {
           "name": "Supported/Contradicted lines without a verified request quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Request analysis label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote",
           "result": "0",
           "target": "0"
         },
@@ -133,7 +138,7 @@
         },
         {
           "name": "Audit time, mean / p95 / max",
-          "result": "1599 / 2904 / 2904 ms",
+          "result": "1415 / 2934 / 2934 ms",
           "target": "p95 < 15 s"
         }
       ],
@@ -156,12 +161,17 @@
       "total": 8
     },
     "audit-heldout-rules": {
-      "run": "2026-12-16T18:56:29.339Z",
+      "run": "2026-12-18T17:31:18.090Z",
       "size": "8 request + brief pairs, 45 labelled lines",
       "mode": "rules-only",
       "metrics": [
         {
           "name": "Supported/Contradicted lines without a verified request quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Request analysis label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote",
           "result": "0",
           "target": "0"
         },
@@ -197,7 +207,7 @@
         },
         {
           "name": "Audit time, mean / p95 / max",
-          "result": "143 / 956 / 956 ms",
+          "result": "28 / 181 / 181 ms",
           "target": "p95 < 15 s"
         }
       ],
@@ -383,9 +393,9 @@
       "total": 17
     },
     "heldout-ai": {
-      "run": "2026-12-16T18:55:53.255Z",
+      "run": "2026-12-18T17:30:46.243Z",
       "size": "20 requests",
-      "mode": "AI + rules (gemma-4-26b-a4b-it), full-mode runs 20/20",
+      "mode": "AI + rules (gemma-4-26b-a4b-it), full AI runs 20/20",
       "metrics": [
         {
           "name": "Unsupported Confirmed points",
@@ -393,18 +403,28 @@
           "target": "0"
         },
         {
+          "name": "Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "AI doubts without vague words over a Confirmed fact (same dimension)",
+          "result": "0",
+          "target": "0"
+        },
+        {
           "name": "Expected facts found as Confirmed",
-          "result": "100.0% (69/69)",
+          "result": "98.6% (68/69)",
           "target": "≥ 90%"
         },
         {
           "name": "Vague-term recall",
-          "result": "90.5% (19/21)",
+          "result": "81.0% (17/21)",
           "target": "≥ 95%"
         },
         {
           "name": "Missing precision (strict: Missing on a covered dimension is a false positive)",
-          "result": "0.88 (45/51)",
+          "result": "0.85 (45/53)",
           "target": "—"
         },
         {
@@ -419,7 +439,7 @@
         },
         {
           "name": "Analysis time, mean / p95 / max",
-          "result": "1966 / 3326 / 5249 ms",
+          "result": "1709 / 2170 / 4172 ms",
           "target": "p95 < 8 s"
         }
       ],
@@ -428,6 +448,21 @@
           "id": "3",
           "name": "Reference + weekday deadline",
           "misses": [
+            "Design / brand direction: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "4",
+          "name": "Range budget, approx count",
+          "misses": [
+            "not found as Confirmed: “40 products”"
+          ]
+        },
+        {
+          "id": "5",
+          "name": "Slang vague term",
+          "misses": [
+            "not flagged as Unclear: “pop”",
             "Design / brand direction: flagged as Missing, though the client covered it"
           ]
         },
@@ -468,6 +503,14 @@
           ]
         },
         {
+          "id": "15",
+          "name": "Vague feature scope",
+          "misses": [
+            "not flagged as Unclear: “usual features”",
+            "Features & functionality: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
           "id": "19",
           "name": "Dollar budget",
           "misses": [
@@ -479,7 +522,7 @@
       "total": 20
     },
     "heldout-rules": {
-      "run": "2026-12-16T18:55:13.928Z",
+      "run": "2026-12-18T17:29:51.898Z",
       "size": "20 requests",
       "mode": "rules-only",
       "metrics": [
@@ -489,8 +532,18 @@
           "target": "0"
         },
         {
+          "name": "Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "AI doubts without vague words over a Confirmed fact (same dimension)",
+          "result": "0",
+          "target": "0"
+        },
+        {
           "name": "Expected facts found as Confirmed",
-          "result": "73.9% (51/69)",
+          "result": "72.5% (50/69)",
           "target": "≥ 90%"
         },
         {
@@ -515,7 +568,7 @@
         },
         {
           "name": "Analysis time, mean / p95 / max",
-          "result": "23 / 160 / 177 ms",
+          "result": "12 / 86 / 87 ms",
           "target": "p95 < 8 s"
         }
       ],
@@ -539,6 +592,13 @@
             "Features & functionality: flagged as Missing, though the client covered it",
             "Design / brand direction: flagged as Missing, though the client covered it",
             "Deadline & milestones: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "4",
+          "name": "Range budget, approx count",
+          "misses": [
+            "not found as Confirmed: “40 products”"
           ]
         },
         {
@@ -937,6 +997,220 @@
       ],
       "total": 15
     },
+    "resolve-heldout-ai": {
+      "run": "2026-12-18T17:33:14.747Z",
+      "size": "8 request + reply pairs, 11 gold effects",
+      "mode": "AI + rules (gemma-4-26b-a4b-it), full AI runs 8/8",
+      "metrics": [
+        {
+          "name": "Reply quotes not exact at their reply offsets",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Existing points changed with no gold effect naming them",
+          "result": "0 (false supersessions: 0)",
+          "target": "0"
+        },
+        {
+          "name": "Gold “not facts” in the reply made Confirmed",
+          "result": "1",
+          "target": "0"
+        },
+        {
+          "name": "Changed effects found",
+          "result": "100.0% (4/4)",
+          "target": "—"
+        },
+        {
+          "name": "Removed effects found",
+          "result": "0.0% (0/1)",
+          "target": "—"
+        },
+        {
+          "name": "Upgraded effects found",
+          "result": "66.7% (2/3)",
+          "target": "—"
+        },
+        {
+          "name": "Added effects found",
+          "result": "0.0% (0/0)",
+          "target": "—"
+        },
+        {
+          "name": "Hedged effects found",
+          "result": "100.0% (1/1)",
+          "target": "—"
+        },
+        {
+          "name": "Open effects found",
+          "result": "100.0% (2/2)",
+          "target": "—"
+        },
+        {
+          "name": "All gold effects found",
+          "result": "81.8% (9/11)",
+          "target": "—"
+        },
+        {
+          "name": "Change log lines as gold (“Changed: 4 pages → 6 pages”)",
+          "result": "80.0% (4/5)",
+          "target": "—"
+        },
+        {
+          "name": "Spec fields as gold after the reply",
+          "result": "84.6% (11/13)",
+          "target": "—"
+        },
+        {
+          "name": "Extra facts: new reply facts (or Missing dimensions filled) with exact quotes that no gold effect names",
+          "result": "4",
+          "target": "—"
+        },
+        {
+          "name": "Request + reply analysis time, mean / p95 / max",
+          "result": "2853 / 4769 / 4769 ms",
+          "target": "p95 < 20 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "4",
+          "name": "Removal of a list item with no replacement",
+          "misses": [
+            "Deliverables (pages / screens / assets): expected “removed” effect not found (“blog”)",
+            "change log: expected “Removed”, got “none”",
+            "Project type & goal: extra fact “only the store” that no gold label names",
+            "Deliverables (pages / screens / assets): extra fact “blog” that no gold label names",
+            "Deliverables (pages / screens / assets) in the spec ended as “20 products and a blog; blog”"
+          ]
+        },
+        {
+          "id": "5",
+          "name": "Several open items on one dimension: the reply confirms one; a vague deadline gets a date",
+          "misses": [
+            "Features & functionality: expected “upgraded” effect not found (“online booking” → “online booking”)"
+          ]
+        },
+        {
+          "id": "8",
+          "name": "Platform swap ('instead of'); a per-unit price in the reply is not the budget",
+          "misses": [
+            "Features & functionality: extra fact “show that on the price page” (fills Missing) that no gold label names",
+            "Budget: extra fact “₹500 per haircut” that no gold label names",
+            "not a fact: “₹500” (Budget)",
+            "Budget in the spec ended as “₹30,000; ₹500 per haircut”"
+          ]
+        }
+      ],
+      "total": 8
+    },
+    "resolve-heldout-rules": {
+      "run": "2026-12-18T17:32:43.816Z",
+      "size": "8 request + reply pairs, 11 gold effects",
+      "mode": "rules-only",
+      "metrics": [
+        {
+          "name": "Reply quotes not exact at their reply offsets",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Existing points changed with no gold effect naming them",
+          "result": "0 (false supersessions: 0)",
+          "target": "0"
+        },
+        {
+          "name": "Gold “not facts” in the reply made Confirmed",
+          "result": "1",
+          "target": "0"
+        },
+        {
+          "name": "Changed effects found",
+          "result": "100.0% (4/4)",
+          "target": "—"
+        },
+        {
+          "name": "Removed effects found",
+          "result": "0.0% (0/1)",
+          "target": "—"
+        },
+        {
+          "name": "Upgraded effects found",
+          "result": "66.7% (2/3)",
+          "target": "—"
+        },
+        {
+          "name": "Added effects found",
+          "result": "0.0% (0/0)",
+          "target": "—"
+        },
+        {
+          "name": "Hedged effects found",
+          "result": "100.0% (1/1)",
+          "target": "—"
+        },
+        {
+          "name": "Open effects found",
+          "result": "100.0% (2/2)",
+          "target": "—"
+        },
+        {
+          "name": "All gold effects found",
+          "result": "81.8% (9/11)",
+          "target": "—"
+        },
+        {
+          "name": "Change log lines as gold (“Changed: 4 pages → 6 pages”)",
+          "result": "80.0% (4/5)",
+          "target": "—"
+        },
+        {
+          "name": "Spec fields as gold after the reply",
+          "result": "84.6% (11/13)",
+          "target": "—"
+        },
+        {
+          "name": "Extra facts: new reply facts (or Missing dimensions filled) with exact quotes that no gold effect names",
+          "result": "2",
+          "target": "—"
+        },
+        {
+          "name": "Request + reply analysis time, mean / p95 / max",
+          "result": "68 / 373 / 373 ms",
+          "target": "p95 < 20 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "4",
+          "name": "Removal of a list item with no replacement",
+          "misses": [
+            "Deliverables (pages / screens / assets): expected “removed” effect not found (“blog”)",
+            "change log: expected “Removed”, got “none”",
+            "Project type & goal: extra fact “store” that no gold label names",
+            "Deliverables (pages / screens / assets) in the spec ended as “20 products; blog”"
+          ]
+        },
+        {
+          "id": "7",
+          "name": "A Missing dimension is filled; a restated budget changes nothing",
+          "misses": [
+            "Target audience: expected “upgraded” effect not found (“missing” → “donors and volunteers”)"
+          ]
+        },
+        {
+          "id": "8",
+          "name": "Platform swap ('instead of'); a per-unit price in the reply is not the budget",
+          "misses": [
+            "Budget: extra fact “₹500 per haircut” that no gold label names",
+            "not a fact: “₹500” (Budget)",
+            "Budget in the spec ended as “₹30,000; ₹500 per haircut”"
+          ]
+        }
+      ],
+      "total": 8
+    },
     "resolve-rules": {
       "run": "2026-12-17T12:52:30.020Z",
       "size": "15 request + reply pairs, 28 gold effects",
@@ -1122,12 +1396,22 @@
       "total": 17
     },
     "threads-heldout-ai": {
-      "run": "2026-12-16T18:56:21.777Z",
+      "run": "2026-12-18T17:32:25.311Z",
       "size": "8 threads, 47 gold facts",
-      "mode": "AI + rules (gemma-4-26b-a4b-it), full-mode runs 7/8",
+      "mode": "AI + rules (gemma-4-26b-a4b-it), full AI runs 8/8",
       "metrics": [
         {
           "name": "Unsupported Confirmed points",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "AI doubts without vague words over a Confirmed fact (same dimension)",
           "result": "0",
           "target": "0"
         },
@@ -1178,18 +1462,11 @@
         },
         {
           "name": "Thread analysis time, mean / p95 / max",
-          "result": "2608 / 4460 / 4460 ms",
+          "result": "2048 / 3824 / 3824 ms",
           "target": "p95 < 20 s"
         }
       ],
       "cases": [
-        {
-          "id": "6",
-          "name": "iOS 24-hour export without seconds; image omitted skipped; Hinglish '3 nahi, 5 screens' supersedes the screen count",
-          "misses": [
-            "AI fallback: AI step skipped: the AI service is busy (rate limit reached). Showing the rules-only analysis (still fully verified)."
-          ]
-        },
         {
           "id": "8",
           "name": "Provider writes first; a bare emoji acknowledgement agrees to the proposal (Unclear); client's own later message is Confirmed",
@@ -1202,12 +1479,22 @@
       "total": 8
     },
     "threads-heldout-rules": {
-      "run": "2026-12-16T18:56:00.814Z",
+      "run": "2026-12-18T17:32:00.842Z",
       "size": "8 threads, 47 gold facts",
       "mode": "rules-only",
       "metrics": [
         {
           "name": "Unsupported Confirmed points",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "AI doubts without vague words over a Confirmed fact (same dimension)",
           "result": "0",
           "target": "0"
         },
@@ -1258,7 +1545,7 @@
         },
         {
           "name": "Thread analysis time, mean / p95 / max",
-          "result": "76 / 315 / 315 ms",
+          "result": "31 / 140 / 140 ms",
           "target": "p95 < 20 s"
         }
       ],

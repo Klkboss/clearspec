@@ -1,17 +1,18 @@
 # ClearSpec brief audit evaluation
 
-Run: 2026-12-16T18:56:29.339Z · set: audit-heldout (8 request + brief pairs, 45 labelled lines) · mode: rules-only
+Run: 2026-12-18T17:31:18.090Z · set: audit-heldout (8 request + brief pairs, 45 labelled lines) · mode: rules-only
 
 | Metric | Result | Target |
 | --- | --- | --- |
 | Supported/Contradicted lines without a verified request quote | 0 | 0 |
+| Request analysis label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote | 0 | 0 |
 | False Supported (gold Assumed/Contradicted marked Supported) | 0 | 0 |
 | Assumption catch rate (gold Assumed/Contradicted marked Assumed or Contradicted) | 100.0% (23/23) | ≥ 95% |
 | Contradiction recall | 70.0% (7/10) | — |
 | Supported recall | 50.0% (11/22) | — |
 | Evidence overlaps the gold quote (correct Supported/Contradicted lines) | 100.0% (18/18) | — |
 | Label accuracy | 68.9% (31/45) | — |
-| Audit time, mean / p95 / max | 143 / 956 / 956 ms | p95 < 15 s |
+| Audit time, mean / p95 / max | 28 / 181 / 181 ms | p95 < 15 s |
 
 | Gold ↓ · predicted → | Supported | Assumed | Contradicted | Not labelled |
 | --- | --- | --- | --- | --- |
