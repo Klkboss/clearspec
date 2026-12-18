@@ -1,6 +1,6 @@
 # ClearSpec resolve evaluation
 
-Run: 2026-12-17T08:38:16.185Z · set: resolve (15 request + reply pairs, 28 gold effects) · mode: rules-only
+Run: 2026-12-17T12:52:30.020Z · set: resolve (15 request + reply pairs, 28 gold effects) · mode: rules-only
 
 | Metric | Result | Target |
 | --- | --- | --- |
@@ -17,7 +17,7 @@ Run: 2026-12-17T08:38:16.185Z · set: resolve (15 request + reply pairs, 28 gold
 | Change log lines as gold (“Changed: 4 pages → 6 pages”) | 100.0% (10/10) | — |
 | Spec fields as gold after the reply | 96.0% (24/25) | — |
 | Extra facts: new reply facts (or Missing dimensions filled) with exact quotes that no gold effect names | 0 | — |
-| Request + reply analysis time, mean / p95 / max | 23 / 249 / 249 ms | p95 < 20 s |
+| Request + reply analysis time, mean / p95 / max | 23 / 248 / 248 ms | p95 < 20 s |
 
 | # | Case | Mode | Misses |
 | --- | --- | --- | --- |

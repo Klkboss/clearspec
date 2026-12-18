@@ -4,12 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "npm run eval:report",
     "build": "next build",
     "start": "next start",
     "test": "vitest run",
     "eval": "tsx eval/run.ts",
     "eval:ai": "tsx eval/run.ts --mode ai",
     "eval:models": "tsx eval/models.ts",
+    "eval:report": "tsx eval/report.ts",
     "typecheck": "tsc --noEmit",
     "e2e": "playwright test"
   },

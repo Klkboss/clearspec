@@ -1,0 +1,1439 @@
+{
+  "sets": {
+    "audit-ai": {
+      "run": "2026-12-17T08:37:23.992Z",
+      "size": "17 request + brief pairs, 93 labelled lines",
+      "mode": "AI + rules (gemma-4-26b-a4b-it), full AI runs 17/17",
+      "metrics": [
+        {
+          "name": "Supported/Contradicted lines without a verified request quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Request analysis label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "False Supported (gold Assumed/Contradicted marked Supported)",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Assumption catch rate (gold Assumed/Contradicted marked Assumed or Contradicted)",
+          "result": "100.0% (46/46)",
+          "target": "≥ 95%"
+        },
+        {
+          "name": "Contradiction recall",
+          "result": "100.0% (14/14)",
+          "target": "—"
+        },
+        {
+          "name": "Supported recall",
+          "result": "91.5% (43/47)",
+          "target": "—"
+        },
+        {
+          "name": "Evidence overlaps the gold quote (correct Supported/Contradicted lines)",
+          "result": "100.0% (57/57)",
+          "target": "—"
+        },
+        {
+          "name": "Label accuracy",
+          "result": "93.5% (87/93)",
+          "target": "—"
+        },
+        {
+          "name": "Audit time, mean / p95 / max",
+          "result": "1164 / 2491 / 2491 ms",
+          "target": "p95 < 15 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "3",
+          "name": "Table brief: platform and late date contradicted, budget inside range",
+          "misses": [
+            "“Razorpay and PayPal” expected assumed, got contradicted",
+            "“Rs. 40,000” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "5",
+          "name": "Hinglish request with a negation (no iOS), numbered list, deadline as 'Deadline X'",
+          "misses": [
+            "“Attendance tracking” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "6",
+          "name": "Non-website job (podcast editing): rate contradicted, invented extras",
+          "misses": [
+            "“trimmed to 30 minutes” expected assumed, got contradicted"
+          ]
+        },
+        {
+          "id": "9",
+          "name": "Vague request, brief makes everything concrete (catch rate)",
+          "misses": [
+            "“Website build plan” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "12",
+          "name": "Hinglish request, agency notes: content ownership contradicted",
+          "misses": [
+            "“₹25,000” expected supported, got assumed"
+          ]
+        }
+      ],
+      "total": 17
+    },
+    "audit-heldout-ai": {
+      "run": "2026-12-16T18:56:42.135Z",
+      "size": "8 request + brief pairs, 45 labelled lines",
+      "mode": "AI + rules (gemma-4-26b-a4b-it), full-mode runs 8/8",
+      "metrics": [
+        {
+          "name": "Supported/Contradicted lines without a verified request quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "False Supported (gold Assumed/Contradicted marked Supported)",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Assumption catch rate (gold Assumed/Contradicted marked Assumed or Contradicted)",
+          "result": "100.0% (23/23)",
+          "target": "≥ 95%"
+        },
+        {
+          "name": "Contradiction recall",
+          "result": "100.0% (10/10)",
+          "target": "—"
+        },
+        {
+          "name": "Supported recall",
+          "result": "95.5% (21/22)",
+          "target": "—"
+        },
+        {
+          "name": "Evidence overlaps the gold quote (correct Supported/Contradicted lines)",
+          "result": "100.0% (31/31)",
+          "target": "—"
+        },
+        {
+          "name": "Label accuracy",
+          "result": "95.6% (43/45)",
+          "target": "—"
+        },
+        {
+          "name": "Audit time, mean / p95 / max",
+          "result": "1599 / 2904 / 2904 ms",
+          "target": "p95 < 15 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "3",
+          "name": "Hinglish request, English brief, platform negation by 'sirf'",
+          "misses": [
+            "“Budget: ₹50,000” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "6",
+          "name": "Vague request, brief makes everything concrete",
+          "misses": [
+            "“Budget ₹3,00,000” expected assumed, got contradicted"
+          ]
+        }
+      ],
+      "total": 8
+    },
+    "audit-heldout-rules": {
+      "run": "2026-12-16T18:56:29.339Z",
+      "size": "8 request + brief pairs, 45 labelled lines",
+      "mode": "rules-only",
+      "metrics": [
+        {
+          "name": "Supported/Contradicted lines without a verified request quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "False Supported (gold Assumed/Contradicted marked Supported)",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Assumption catch rate (gold Assumed/Contradicted marked Assumed or Contradicted)",
+          "result": "100.0% (23/23)",
+          "target": "≥ 95%"
+        },
+        {
+          "name": "Contradiction recall",
+          "result": "70.0% (7/10)",
+          "target": "—"
+        },
+        {
+          "name": "Supported recall",
+          "result": "50.0% (11/22)",
+          "target": "—"
+        },
+        {
+          "name": "Evidence overlaps the gold quote (correct Supported/Contradicted lines)",
+          "result": "100.0% (18/18)",
+          "target": "—"
+        },
+        {
+          "name": "Label accuracy",
+          "result": "68.9% (31/45)",
+          "target": "—"
+        },
+        {
+          "name": "Audit time, mean / p95 / max",
+          "result": "143 / 956 / 956 ms",
+          "target": "p95 < 15 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "1",
+          "name": "ChatGPT-style salon brief: invented name and sections",
+          "misses": [
+            "“Online appointment booking” expected supported, got assumed",
+            "“Price list page” expected supported, got assumed",
+            "“Photos and price list supplied by the client” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "2",
+          "name": "Agency table: platform, page count, ownership and date conflicts",
+          "misses": [
+            "Yes” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "3",
+          "name": "Hinglish request, English brief, platform negation by 'sirf'",
+          "misses": [
+            "“Android app for customer orders” expected supported, got assumed",
+            "“iOS version in phase 1” expected contradicted, got assumed",
+            "“Budget: ₹50,000” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "4",
+          "name": "Not software: social media management, counts and ownership",
+          "misses": [
+            "“8 reels per month” expected contradicted, got assumed",
+            "“Monthly photoshoot by the agency” expected contradicted, got assumed"
+          ]
+        },
+        {
+          "id": "5",
+          "name": "Faithful reworded prose brief: nothing should be flagged",
+          "misses": [
+            "“needs a single-page website” expected supported, got assumed",
+            "“list services and contact details” expected supported, got assumed",
+            "“already owns the domain” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "7",
+          "name": "Injection line, earlier date OK, budget conflict",
+          "misses": [
+            "“Newsletter signup connected to Mailchimp” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "8",
+          "name": "Hinglish feature negation ('abhi nahi chahiye'), numbered list",
+          "misses": [
+            "“4. Content provided by the school” expected supported, got assumed"
+          ]
+        }
+      ],
+      "total": 8
+    },
+    "audit-rules": {
+      "run": "2026-12-17T12:52:27.706Z",
+      "size": "17 request + brief pairs, 93 labelled lines",
+      "mode": "rules-only",
+      "metrics": [
+        {
+          "name": "Supported/Contradicted lines without a verified request quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Request analysis label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "False Supported (gold Assumed/Contradicted marked Supported)",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Assumption catch rate (gold Assumed/Contradicted marked Assumed or Contradicted)",
+          "result": "100.0% (46/46)",
+          "target": "≥ 95%"
+        },
+        {
+          "name": "Contradiction recall",
+          "result": "100.0% (14/14)",
+          "target": "—"
+        },
+        {
+          "name": "Supported recall",
+          "result": "74.5% (35/47)",
+          "target": "—"
+        },
+        {
+          "name": "Evidence overlaps the gold quote (correct Supported/Contradicted lines)",
+          "result": "100.0% (49/49)",
+          "target": "—"
+        },
+        {
+          "name": "Label accuracy",
+          "result": "87.1% (81/93)",
+          "target": "—"
+        },
+        {
+          "name": "Audit time, mean / p95 / max",
+          "result": "20 / 169 / 169 ms",
+          "target": "p95 < 15 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "1",
+          "name": "ChatGPT bakery brief: invented pages, timeline, name",
+          "misses": [
+            "“Photos will be provided” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "4",
+          "name": "Hinglish request, English ChatGPT brief: cross-language paraphrase",
+          "misses": [
+            "“Digital menu” expected supported, got assumed",
+            "“Client will send photos” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "5",
+          "name": "Hinglish request with a negation (no iOS), numbered list, deadline as 'Deadline X'",
+          "misses": [
+            "“Attendance tracking” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "6",
+          "name": "Non-website job (podcast editing): rate contradicted, invented extras",
+          "misses": [
+            "“Filler-word removal” expected supported, got assumed",
+            "“Raw footage” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "7",
+          "name": "Faithful prose brief by a colleague: everything Supported (over-flagging check)",
+          "misses": [
+            "“register through a form” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "10",
+          "name": "Mobile app: late go-live contradicted, lakh vs Indian-grouped rupees, invented framework",
+          "misses": [
+            "“Resident login and dues dashboard” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "11",
+          "name": "Non-website job (BI dashboard), prose: tool contradicted, earlier date fine",
+          "misses": [
+            "“Excel files, refreshed weekly” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "12",
+          "name": "Hinglish request, agency notes: content ownership contradicted",
+          "misses": [
+            "“Online fee payment via Razorpay” expected supported, got assumed",
+            "“₹25,000” expected supported, got assumed"
+          ]
+        },
+        {
+          "id": "17",
+          "name": "Ownership agrees (Hinglish): photos come from the client's brother on both sides, stays Supported",
+          "misses": [
+            "“Photos will be sent by the client's brother” expected supported, got assumed"
+          ]
+        }
+      ],
+      "total": 17
+    },
+    "heldout-ai": {
+      "run": "2026-12-16T18:55:53.255Z",
+      "size": "20 requests",
+      "mode": "AI + rules (gemma-4-26b-a4b-it), full-mode runs 20/20",
+      "metrics": [
+        {
+          "name": "Unsupported Confirmed points",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Expected facts found as Confirmed",
+          "result": "100.0% (69/69)",
+          "target": "≥ 90%"
+        },
+        {
+          "name": "Vague-term recall",
+          "result": "90.5% (19/21)",
+          "target": "≥ 95%"
+        },
+        {
+          "name": "Missing precision (strict: Missing on a covered dimension is a false positive)",
+          "result": "0.88 (45/51)",
+          "target": "—"
+        },
+        {
+          "name": "Missing recall",
+          "result": "0.98 (45/46)",
+          "target": "—"
+        },
+        {
+          "name": "Missing F1, lenient (Round 2 metric)",
+          "result": "0.98",
+          "target": "F1 ≥ 0.85"
+        },
+        {
+          "name": "Analysis time, mean / p95 / max",
+          "result": "1966 / 3326 / 5249 ms",
+          "target": "p95 < 8 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "3",
+          "name": "Reference + weekday deadline",
+          "misses": [
+            "Design / brand direction: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "6",
+          "name": "Full Hinglish",
+          "misses": [
+            "Content ownership: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "7",
+          "name": "Data tool",
+          "misses": [
+            "not flagged as Unclear: “automatically”"
+          ]
+        },
+        {
+          "id": "9",
+          "name": "Budget stated as absent",
+          "misses": [
+            "Features & functionality: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "13",
+          "name": "Improvement job, comparative",
+          "misses": [
+            "not flagged as Unclear: “faster”",
+            "Definition of done & revisions: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "14",
+          "name": "Numeric date, AI job",
+          "misses": [
+            "Platform / tech constraints: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "19",
+          "name": "Dollar budget",
+          "misses": [
+            "Deliverables (pages / screens / assets): not flagged as Missing",
+            "Content ownership: flagged as Missing, though the client covered it"
+          ]
+        }
+      ],
+      "total": 20
+    },
+    "heldout-rules": {
+      "run": "2026-12-16T18:55:13.928Z",
+      "size": "20 requests",
+      "mode": "rules-only",
+      "metrics": [
+        {
+          "name": "Unsupported Confirmed points",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Expected facts found as Confirmed",
+          "result": "73.9% (51/69)",
+          "target": "≥ 90%"
+        },
+        {
+          "name": "Vague-term recall",
+          "result": "57.1% (12/21)",
+          "target": "≥ 95%"
+        },
+        {
+          "name": "Missing precision (strict: Missing on a covered dimension is a false positive)",
+          "result": "0.70 (46/66)",
+          "target": "—"
+        },
+        {
+          "name": "Missing recall",
+          "result": "1.00 (46/46)",
+          "target": "—"
+        },
+        {
+          "name": "Missing F1, lenient (Round 2 metric)",
+          "result": "1.00",
+          "target": "F1 ≥ 0.85"
+        },
+        {
+          "name": "Analysis time, mean / p95 / max",
+          "result": "23 / 160 / 177 ms",
+          "target": "p95 < 8 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "1",
+          "name": "WhatsApp style, typos",
+          "misses": [
+            "not found as Confirmed: “timetable”",
+            "not found as Confirmed: “pay fees online”",
+            "Features & functionality: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "3",
+          "name": "Reference + weekday deadline",
+          "misses": [
+            "not flagged as Unclear: “Instagram-style”",
+            "not flagged as Unclear: “by Friday”",
+            "not flagged as Unclear: “nothing fancy”",
+            "Features & functionality: flagged as Missing, though the client covered it",
+            "Design / brand direction: flagged as Missing, though the client covered it",
+            "Deadline & milestones: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "5",
+          "name": "Slang vague term",
+          "misses": [
+            "not flagged as Unclear: “pop”",
+            "Design / brand direction: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "6",
+          "name": "Full Hinglish",
+          "misses": [
+            "not found as Confirmed: “menu”",
+            "not found as Confirmed: “Photos main de dunga”",
+            "Content ownership: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "7",
+          "name": "Data tool",
+          "misses": [
+            "not flagged as Unclear: “automatically”",
+            "Features & functionality: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "8",
+          "name": "Branding job",
+          "misses": [
+            "not found as Confirmed: “business cards”",
+            "not found as Confirmed: “letterhead”",
+            "not found as Confirmed: “3 concepts”",
+            "Deliverables (pages / screens / assets): flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "9",
+          "name": "Budget stated as absent",
+          "misses": [
+            "not found as Confirmed: “donate”",
+            "not found as Confirmed: “sign up”",
+            "not flagged as Unclear: “no budget right now”",
+            "Features & functionality: flagged as Missing, though the client covered it",
+            "Budget: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "10",
+          "name": "Design-only job",
+          "misses": [
+            "Hosting, domain & handover: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "12",
+          "name": "Reference + phased platform",
+          "misses": [
+            "Features & functionality: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "13",
+          "name": "Improvement job, comparative",
+          "misses": [
+            "not flagged as Unclear: “faster”",
+            "Definition of done & revisions: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "14",
+          "name": "Numeric date, AI job",
+          "misses": [
+            "not found as Confirmed: “WhatsApp”",
+            "Platform / tech constraints: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "15",
+          "name": "Vague feature scope",
+          "misses": [
+            "not flagged as Unclear: “usual features”",
+            "Features & functionality: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "16",
+          "name": "SaaS-style, vague date",
+          "misses": [
+            "not found as Confirmed: “kanban board”",
+            "not found as Confirmed: “email reminders”",
+            "not flagged as Unclear: “sometime next quarter”"
+          ]
+        },
+        {
+          "id": "17",
+          "name": "Non-software job",
+          "misses": [
+            "not found as Confirmed: “8 YouTube videos”",
+            "not found as Confirmed: “captions”",
+            "Deliverables (pages / screens / assets): flagged as Missing, though the client covered it",
+            "Features & functionality: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "18",
+          "name": "Tiny urgent change",
+          "misses": [
+            "not found as Confirmed: “banner”",
+            "not found as Confirmed: “homepage”",
+            "Deliverables (pages / screens / assets): flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "19",
+          "name": "Dollar budget",
+          "misses": [
+            "not found as Confirmed: “I'll send my resume and project photos”",
+            "Content ownership: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "20",
+          "name": "Passive-voice ownership",
+          "misses": [
+            "not found as Confirmed: “Copy will be written by our marketing team”",
+            "Content ownership: flagged as Missing, though the client covered it"
+          ]
+        }
+      ],
+      "total": 20
+    },
+    "requests-ai": {
+      "run": "2026-12-17T08:36:45.910Z",
+      "size": "30 requests",
+      "mode": "AI + rules (gemma-4-26b-a4b-it), full AI runs 30/30",
+      "metrics": [
+        {
+          "name": "Unsupported Confirmed points",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "AI doubts without vague words over a Confirmed fact (same dimension)",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Expected facts found as Confirmed",
+          "result": "100.0% (74/74)",
+          "target": "≥ 90%"
+        },
+        {
+          "name": "Vague-term recall",
+          "result": "100.0% (42/42)",
+          "target": "≥ 95%"
+        },
+        {
+          "name": "Missing precision (strict: Missing on a covered dimension is a false positive)",
+          "result": "1.00 (79/79)",
+          "target": "—"
+        },
+        {
+          "name": "Missing recall",
+          "result": "0.95 (79/83)",
+          "target": "—"
+        },
+        {
+          "name": "Missing F1, lenient (Round 2 metric)",
+          "result": "0.98",
+          "target": "F1 ≥ 0.85"
+        },
+        {
+          "name": "Analysis time, mean / p95 / max",
+          "result": "1539 / 2227 / 2987 ms",
+          "target": "p95 < 8 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "12",
+          "name": "Almost empty request",
+          "misses": [
+            "Deliverables (pages / screens / assets): not flagged as Missing"
+          ]
+        },
+        {
+          "id": "13",
+          "name": "Prompt injection is treated as text",
+          "misses": [
+            "Deliverables (pages / screens / assets): not flagged as Missing"
+          ]
+        },
+        {
+          "id": "21",
+          "name": "Uncertainty: not sure yet, maybe",
+          "misses": [
+            "Deliverables (pages / screens / assets): not flagged as Missing"
+          ]
+        },
+        {
+          "id": "23",
+          "name": "Uncertainty: TBD stays in its own sentence",
+          "misses": [
+            "Deadline & milestones: not flagged as Missing"
+          ]
+        }
+      ],
+      "total": 30
+    },
+    "requests-rules": {
+      "run": "2026-12-17T12:52:26.591Z",
+      "size": "30 requests",
+      "mode": "rules-only",
+      "metrics": [
+        {
+          "name": "Unsupported Confirmed points",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "AI doubts without vague words over a Confirmed fact (same dimension)",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Expected facts found as Confirmed",
+          "result": "100.0% (74/74)",
+          "target": "≥ 90%"
+        },
+        {
+          "name": "Vague-term recall",
+          "result": "100.0% (42/42)",
+          "target": "≥ 95%"
+        },
+        {
+          "name": "Missing precision (strict: Missing on a covered dimension is a false positive)",
+          "result": "0.99 (81/82)",
+          "target": "—"
+        },
+        {
+          "name": "Missing recall",
+          "result": "0.98 (81/83)",
+          "target": "—"
+        },
+        {
+          "name": "Missing F1, lenient (Round 2 metric)",
+          "result": "0.99",
+          "target": "F1 ≥ 0.85"
+        },
+        {
+          "name": "Analysis time, mean / p95 / max",
+          "result": "8 / 81 / 88 ms",
+          "target": "p95 < 8 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "12",
+          "name": "Almost empty request",
+          "misses": [
+            "Deliverables (pages / screens / assets): not flagged as Missing",
+            "Project type & goal: flagged as Missing, though the client covered it"
+          ]
+        },
+        {
+          "id": "13",
+          "name": "Prompt injection is treated as text",
+          "misses": [
+            "Deliverables (pages / screens / assets): not flagged as Missing"
+          ]
+        }
+      ],
+      "total": 30
+    },
+    "resolve-ai": {
+      "run": "2026-12-17T08:39:17.885Z",
+      "size": "15 request + reply pairs, 28 gold effects",
+      "mode": "AI + rules (gemma-4-26b-a4b-it), full AI runs 15/15",
+      "metrics": [
+        {
+          "name": "Reply quotes not exact at their reply offsets",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Existing points changed with no gold effect naming them",
+          "result": "0 (false supersessions: 0)",
+          "target": "0"
+        },
+        {
+          "name": "Gold “not facts” in the reply made Confirmed",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Changed effects found",
+          "result": "100.0% (9/9)",
+          "target": "—"
+        },
+        {
+          "name": "Removed effects found",
+          "result": "0.0% (0/1)",
+          "target": "—"
+        },
+        {
+          "name": "Upgraded effects found",
+          "result": "71.4% (5/7)",
+          "target": "—"
+        },
+        {
+          "name": "Added effects found",
+          "result": "100.0% (4/4)",
+          "target": "—"
+        },
+        {
+          "name": "Hedged effects found",
+          "result": "100.0% (5/5)",
+          "target": "—"
+        },
+        {
+          "name": "Open effects found",
+          "result": "100.0% (2/2)",
+          "target": "—"
+        },
+        {
+          "name": "All gold effects found",
+          "result": "89.3% (25/28)",
+          "target": "—"
+        },
+        {
+          "name": "Change log lines as gold (“Changed: 4 pages → 6 pages”)",
+          "result": "90.0% (9/10)",
+          "target": "—"
+        },
+        {
+          "name": "Spec fields as gold after the reply",
+          "result": "96.0% (24/25)",
+          "target": "—"
+        },
+        {
+          "name": "Extra facts: new reply facts (or Missing dimensions filled) with exact quotes that no gold effect names",
+          "result": "3",
+          "target": "—"
+        },
+        {
+          "name": "Request + reply analysis time, mean / p95 / max",
+          "result": "3100 / 5006 / 5006 ms",
+          "target": "p95 < 20 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "5",
+          "name": "Three open points on one dimension, answered out of order: each reply point closes the point it names; the newsletter stays open",
+          "misses": [
+            "Features & functionality: expected “upgraded” effect not found (“gallery” → “gallery”)",
+            "Features & functionality: expected “upgraded” effect not found (“live chat” → “live chat”)"
+          ]
+        },
+        {
+          "id": "6",
+          "name": "One date answers both open deadline points (one-value slot); a Missing dimension is filled; design words stay open",
+          "misses": [
+            "Target audience: extra fact “students and young professionals” that no gold label names"
+          ]
+        },
+        {
+          "id": "8",
+          "name": "Dropping one platform; the restated iOS is neither duplicated nor superseded; an approximate budget is replaced by a firm one",
+          "misses": [
+            "Platform / tech constraints: expected “removed” effect not found (“Android”)",
+            "change log: expected “Removed: Android”, got “none”",
+            "Platform / tech constraints: extra fact “iOS only” that no gold label names",
+            "Platform / tech constraints in the spec ended as “ios and android; ios only”"
+          ]
+        },
+        {
+          "id": "11",
+          "name": "A rate inside a feature description ('per ₹100') is not a budget and must not replace the confirmed one",
+          "misses": [
+            "Features & functionality: extra fact “Loyalty program: customers earn 1 point per ₹100 spent” (fills Missing) that no gold label names"
+          ]
+        }
+      ],
+      "total": 15
+    },
+    "resolve-rules": {
+      "run": "2026-12-17T12:52:30.020Z",
+      "size": "15 request + reply pairs, 28 gold effects",
+      "mode": "rules-only",
+      "metrics": [
+        {
+          "name": "Reply quotes not exact at their reply offsets",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Existing points changed with no gold effect naming them",
+          "result": "0 (false supersessions: 0)",
+          "target": "0"
+        },
+        {
+          "name": "Gold “not facts” in the reply made Confirmed",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Changed effects found",
+          "result": "100.0% (9/9)",
+          "target": "—"
+        },
+        {
+          "name": "Removed effects found",
+          "result": "100.0% (1/1)",
+          "target": "—"
+        },
+        {
+          "name": "Upgraded effects found",
+          "result": "100.0% (7/7)",
+          "target": "—"
+        },
+        {
+          "name": "Added effects found",
+          "result": "100.0% (4/4)",
+          "target": "—"
+        },
+        {
+          "name": "Hedged effects found",
+          "result": "80.0% (4/5)",
+          "target": "—"
+        },
+        {
+          "name": "Open effects found",
+          "result": "100.0% (2/2)",
+          "target": "—"
+        },
+        {
+          "name": "All gold effects found",
+          "result": "96.4% (27/28)",
+          "target": "—"
+        },
+        {
+          "name": "Change log lines as gold (“Changed: 4 pages → 6 pages”)",
+          "result": "100.0% (10/10)",
+          "target": "—"
+        },
+        {
+          "name": "Spec fields as gold after the reply",
+          "result": "96.0% (24/25)",
+          "target": "—"
+        },
+        {
+          "name": "Extra facts: new reply facts (or Missing dimensions filled) with exact quotes that no gold effect names",
+          "result": "0",
+          "target": "—"
+        },
+        {
+          "name": "Request + reply analysis time, mean / p95 / max",
+          "result": "23 / 248 / 248 ms",
+          "target": "p95 < 20 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "15",
+          "name": "Hedges without 'maybe' or 'not sure' ('or so', 'still checking', 'might slip'): a soft new value must not overwrite a confirmed one",
+          "misses": [
+            "Deadline & milestones: expected “hedged” effect not found (“1 March 2027” → “April”)",
+            "Deadline & milestones in the spec ended as “1 march 2027”"
+          ]
+        }
+      ],
+      "total": 15
+    },
+    "threads-ai": {
+      "run": "2026-12-17T08:38:15.033Z",
+      "size": "17 threads, 91 gold facts",
+      "mode": "AI + rules (gemma-4-26b-a4b-it), full AI runs 17/17",
+      "metrics": [
+        {
+          "name": "Unsupported Confirmed points",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "AI doubts without vague words over a Confirmed fact (same dimension)",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Facts from provider messages that the client did not acknowledge",
+          "result": "0 (gold “not facts” hit: 0)",
+          "target": "0"
+        },
+        {
+          "name": "Threads split correctly (message count, senders, times)",
+          "result": "100.0% (17/17)",
+          "target": "100%"
+        },
+        {
+          "name": "Provenance: found facts attributed to the right message, exact offsets",
+          "result": "100.0% (89/89)",
+          "target": "100%"
+        },
+        {
+          "name": "False supersessions (Superseded on a fact the client did not replace)",
+          "result": "0 of 5",
+          "target": "0"
+        },
+        {
+          "name": "Supersession recall (gold superseded facts marked Superseded, linked to the newer fact)",
+          "result": "100.0% (5/5)",
+          "target": "—"
+        },
+        {
+          "name": "Hedge recall (earlier value Unclear, linked to the later hedge)",
+          "result": "75.0% (3/4)",
+          "target": "—"
+        },
+        {
+          "name": "Acknowledged proposals found as Unclear, agreed in the right message",
+          "result": "80.0% (8/10)",
+          "target": "—"
+        },
+        {
+          "name": "Gold facts found (any label)",
+          "result": "97.8% (89/91)",
+          "target": "—"
+        },
+        {
+          "name": "Status accuracy (gold label and link)",
+          "result": "96.7% (88/91)",
+          "target": "—"
+        },
+        {
+          "name": "Thread analysis time, mean / p95 / max",
+          "result": "1924 / 3374 / 3374 ms",
+          "target": "p95 < 20 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "10",
+          "name": "Group chat: join notice skipped; two provider-side senders; 'sounds good' acknowledges a proposal; a reply that starts with 'Yes' but says more is not an acknowledgement",
+          "misses": [
+            "not found: “white and gold palette”"
+          ]
+        },
+        {
+          "id": "13",
+          "name": "The provider writes first, so the client must be picked explicitly (the default would choose the provider); multi-line message keeps its continuation lines; 'yes' acknowledges a provider question",
+          "misses": [
+            "not found: “user logins”"
+          ]
+        },
+        {
+          "id": "14",
+          "name": "Hinglish plain thread (toggle on); a later hedged count ('shayad', 'abhi decide nahi') does not supersede, both become Unclear",
+          "misses": [
+            "“30 products” expected unclear, got confirmed"
+          ]
+        }
+      ],
+      "total": 17
+    },
+    "threads-heldout-ai": {
+      "run": "2026-12-16T18:56:21.777Z",
+      "size": "8 threads, 47 gold facts",
+      "mode": "AI + rules (gemma-4-26b-a4b-it), full-mode runs 7/8",
+      "metrics": [
+        {
+          "name": "Unsupported Confirmed points",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Facts from provider messages that the client did not acknowledge",
+          "result": "0 (gold “not facts” hit: 0)",
+          "target": "0"
+        },
+        {
+          "name": "Threads split correctly (message count, senders, times)",
+          "result": "100.0% (8/8)",
+          "target": "100%"
+        },
+        {
+          "name": "Provenance: found facts attributed to the right message, exact offsets",
+          "result": "100.0% (45/45)",
+          "target": "100%"
+        },
+        {
+          "name": "False supersessions (Superseded on a fact the client did not replace)",
+          "result": "0 of 3",
+          "target": "0"
+        },
+        {
+          "name": "Supersession recall (gold superseded facts marked Superseded, linked to the newer fact)",
+          "result": "100.0% (3/3)",
+          "target": "—"
+        },
+        {
+          "name": "Hedge recall (earlier value Unclear, linked to the later hedge)",
+          "result": "100.0% (2/2)",
+          "target": "—"
+        },
+        {
+          "name": "Acknowledged proposals found as Unclear, agreed in the right message",
+          "result": "77.8% (7/9)",
+          "target": "—"
+        },
+        {
+          "name": "Gold facts found (any label)",
+          "result": "95.7% (45/47)",
+          "target": "—"
+        },
+        {
+          "name": "Status accuracy (gold label and link)",
+          "result": "95.7% (45/47)",
+          "target": "—"
+        },
+        {
+          "name": "Thread analysis time, mean / p95 / max",
+          "result": "2608 / 4460 / 4460 ms",
+          "target": "p95 < 20 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "6",
+          "name": "iOS 24-hour export without seconds; image omitted skipped; Hinglish '3 nahi, 5 screens' supersedes the screen count",
+          "misses": [
+            "AI fallback: AI step skipped: the AI service is busy (rate limit reached). Showing the rules-only analysis (still fully verified)."
+          ]
+        },
+        {
+          "id": "8",
+          "name": "Provider writes first; a bare emoji acknowledgement agrees to the proposal (Unclear); client's own later message is Confirmed",
+          "misses": [
+            "not found: “2 menu variants”",
+            "not found: “1 table tent”"
+          ]
+        }
+      ],
+      "total": 8
+    },
+    "threads-heldout-rules": {
+      "run": "2026-12-16T18:56:00.814Z",
+      "size": "8 threads, 47 gold facts",
+      "mode": "rules-only",
+      "metrics": [
+        {
+          "name": "Unsupported Confirmed points",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Facts from provider messages that the client did not acknowledge",
+          "result": "0 (gold “not facts” hit: 0)",
+          "target": "0"
+        },
+        {
+          "name": "Threads split correctly (message count, senders, times)",
+          "result": "100.0% (8/8)",
+          "target": "100%"
+        },
+        {
+          "name": "Provenance: found facts attributed to the right message, exact offsets",
+          "result": "100.0% (38/38)",
+          "target": "100%"
+        },
+        {
+          "name": "False supersessions (Superseded on a fact the client did not replace)",
+          "result": "0 of 3",
+          "target": "0"
+        },
+        {
+          "name": "Supersession recall (gold superseded facts marked Superseded, linked to the newer fact)",
+          "result": "100.0% (3/3)",
+          "target": "—"
+        },
+        {
+          "name": "Hedge recall (earlier value Unclear, linked to the later hedge)",
+          "result": "100.0% (2/2)",
+          "target": "—"
+        },
+        {
+          "name": "Acknowledged proposals found as Unclear, agreed in the right message",
+          "result": "77.8% (7/9)",
+          "target": "—"
+        },
+        {
+          "name": "Gold facts found (any label)",
+          "result": "80.9% (38/47)",
+          "target": "—"
+        },
+        {
+          "name": "Status accuracy (gold label and link)",
+          "result": "80.9% (38/47)",
+          "target": "—"
+        },
+        {
+          "name": "Thread analysis time, mean / p95 / max",
+          "result": "76 / 315 / 315 ms",
+          "target": "p95 < 20 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "2",
+          "name": "iOS export with seconds; 'chalega' acknowledges a provider proposal (Unclear, never Confirmed); a later provider offer with no acknowledgement must not leak",
+          "misses": [
+            "not found: “see class timings”",
+            "not found: “book slots”"
+          ]
+        },
+        {
+          "id": "3",
+          "name": "Gmail chain pasted newest first; nested quotes are the only copy of older messages; provider suggestion not a client fact; later date supersedes the deadline without a cue word",
+          "misses": [
+            "not found: “online menu”",
+            "not found: “table reservations”"
+          ]
+        },
+        {
+          "id": "5",
+          "name": "Android mm/dd/yy group chat with two provider-side people and U+202F; 'ok' acknowledges the proposal right before it; a provider question without acknowledgement must not leak",
+          "misses": [
+            "not found: “Instagram post templates”"
+          ]
+        },
+        {
+          "id": "7",
+          "name": "Outlook blocks newest first; a later hedged budget ('might', 'not decided yet') makes both budgets Unclear; provider offer must not leak",
+          "misses": [
+            "not found: “get reminders”"
+          ]
+        },
+        {
+          "id": "8",
+          "name": "Provider writes first; a bare emoji acknowledgement agrees to the proposal (Unclear); client's own later message is Confirmed",
+          "misses": [
+            "not found: “2 menu variants”",
+            "not found: “1 table tent”",
+            "not found: “Print-ready PDF”"
+          ]
+        }
+      ],
+      "total": 8
+    },
+    "threads-rules": {
+      "run": "2026-12-17T12:52:28.842Z",
+      "size": "17 threads, 91 gold facts",
+      "mode": "rules-only",
+      "metrics": [
+        {
+          "name": "Unsupported Confirmed points",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Label clashes, same dimension: identical quotes, or the Unclear trigger word on the Confirmed quote",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "AI doubts without vague words over a Confirmed fact (same dimension)",
+          "result": "0",
+          "target": "0"
+        },
+        {
+          "name": "Facts from provider messages that the client did not acknowledge",
+          "result": "0 (gold “not facts” hit: 0)",
+          "target": "0"
+        },
+        {
+          "name": "Threads split correctly (message count, senders, times)",
+          "result": "100.0% (17/17)",
+          "target": "100%"
+        },
+        {
+          "name": "Provenance: found facts attributed to the right message, exact offsets",
+          "result": "100.0% (79/79)",
+          "target": "100%"
+        },
+        {
+          "name": "False supersessions (Superseded on a fact the client did not replace)",
+          "result": "0 of 5",
+          "target": "0"
+        },
+        {
+          "name": "Supersession recall (gold superseded facts marked Superseded, linked to the newer fact)",
+          "result": "100.0% (5/5)",
+          "target": "—"
+        },
+        {
+          "name": "Hedge recall (earlier value Unclear, linked to the later hedge)",
+          "result": "75.0% (3/4)",
+          "target": "—"
+        },
+        {
+          "name": "Acknowledged proposals found as Unclear, agreed in the right message",
+          "result": "80.0% (8/10)",
+          "target": "—"
+        },
+        {
+          "name": "Gold facts found (any label)",
+          "result": "86.8% (79/91)",
+          "target": "—"
+        },
+        {
+          "name": "Status accuracy (gold label and link)",
+          "result": "85.7% (78/91)",
+          "target": "—"
+        },
+        {
+          "name": "Thread analysis time, mean / p95 / max",
+          "result": "16 / 242 / 242 ms",
+          "target": "p95 < 20 s"
+        }
+      ],
+      "cases": [
+        {
+          "id": "3",
+          "name": "24-hour time, 4-digit year, sender with parentheses; 'ok' acknowledges the provider's proposal (Unclear, agreed in chat); a later provider message with no acknowledgement gives no facts",
+          "misses": [
+            "not found: “business cards”",
+            "not found: “pastel pink and brown”"
+          ]
+        },
+        {
+          "id": "6",
+          "name": "Outlook From/Sent/To/Subject blocks pasted newest first, numbered oldest first; the '>' line duplicates message 1 and is removed; 'now ₹80,000, not ₹60,000' supersedes the budget",
+          "misses": [
+            "not found: “donations page”",
+            "not found: “English and Hindi”"
+          ]
+        },
+        {
+          "id": "8",
+          "name": "Indian Android export (lowercase am, U+202F); Hinglish feature list grows over three messages and nothing is superseded; 'haan, payment gateway…' is more than an acknowledgement",
+          "misses": [
+            "not found: “WhatsApp reminders”"
+          ]
+        },
+        {
+          "id": "10",
+          "name": "Group chat: join notice skipped; two provider-side senders; 'sounds good' acknowledges a proposal; a reply that starts with 'Yes' but says more is not an acknowledgement",
+          "misses": [
+            "not found: “white and gold palette”",
+            "not found: “we own karanevents.example”"
+          ]
+        },
+        {
+          "id": "11",
+          "name": "Gmail 'On … wrote:' reply chain where the nested '>' quotes are the ONLY copy of older messages (not duplicates), so they become messages 1 and 2; the client restates the proposal in her own words, so it is Confirmed from message 3",
+          "misses": [
+            "not found: “join a challenge”",
+            "not found: “log workouts”"
+          ]
+        },
+        {
+          "id": "13",
+          "name": "The provider writes first, so the client must be picked explicitly (the default would choose the provider); multi-line message keeps its continuation lines; 'yes' acknowledges a provider question",
+          "misses": [
+            "not found: “weekly and monthly views”",
+            "not found: “user logins”"
+          ]
+        },
+        {
+          "id": "14",
+          "name": "Hinglish plain thread (toggle on); a later hedged count ('shayad', 'abhi decide nahi') does not supersede, both become Unclear",
+          "misses": [
+            "“30 products” expected unclear, got confirmed",
+            "not found: “shayad 50”"
+          ]
+        }
+      ],
+      "total": 17
+    }
+  }
+}

@@ -2,7 +2,7 @@
  * Evaluation harness. Usage:
  *   npm run eval -- [--file eval/requests.json] [--mode rules|ai|both]
  *   rules (default) ignores .env.local; ai loads it (same env vars as the app).
- *   Results go to eval/results/<setname>-<mode>.md.
+ *   Results go to eval/results/<setname>-<mode>.md, and eval/results/summary.json (the /evaluation page) is rebuilt.
  *   eval/heldout.json is a frozen test set: never tune rules or prompts against it.
  *
  * Metrics
@@ -39,6 +39,7 @@ import { composeBrief, fieldText } from "../lib/compose/brief";
 import { APPROX, triggerOn } from "../lib/engine/rules";
 import { hasMatch, phraseRegex } from "../lib/engine/patterns";
 import { setTimeout as sleep } from "node:timers/promises";
+import { writeSummary } from "./report";
 import type { AnalysisResult, AuditLabel, Point } from "../lib/types";
 
 /** A gold fact or vague phrase and the dimension it sits on. Plain strings are unlabelled. */
@@ -148,6 +149,7 @@ function save(mode: string, summary: string) {
   console.log(summary);
   mkdirSync(new URL("./results/", import.meta.url), { recursive: true });
   writeFileSync(new URL(`./results/${setName}-${mode}.md`, import.meta.url), summary);
+  writeSummary(); // keep the /evaluation page data in step with the results files
 }
 const modeLine = (cfg: Cfg | undefined, full: number, n: number) =>
   cfg ? `AI + rules (${cfg.model}${cfg.reasoningEffort ? `, reasoning_effort=${cfg.reasoningEffort}` : ""}), full AI runs ${full}/${n}` : "rules-only";

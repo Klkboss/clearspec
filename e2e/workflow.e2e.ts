@@ -270,6 +270,9 @@ test("I-3 Resolve mode: a reply that changes and removes confirmed facts, its qu
   await expect(page.locator(".point-superseded", { hasText: "Android" })).toContainText("Ruled out in the client's reply");
   await expect(page.locator(".changelog li", { hasText: "Changed: 8 screens → 10 screens" })).toHaveCount(1);
   await expect(page.locator(".changelog li", { hasText: "Removed: Android" })).toHaveCount(1);
+  // The chip names the change itself, not "Confirmed → Confirmed".
+  await expect(page.locator(".changelog li", { hasText: "Changed: 8 screens" }).locator(".tag")).toHaveText(["Changed"]);
+  await expect(page.locator(".changelog li", { hasText: "Removed: Android" }).locator(".tag")).toHaveText(["Removed"]);
 
   // The reply is shown with the same proofreading marks; a mark selects the point it changed.
   const reply = page.getByLabel("Client reply 1");
@@ -294,6 +297,18 @@ test("I-3 Resolve mode: a reply that changes and removes confirmed facts, its qu
   await expect(page.locator(".reply-text")).toHaveCount(0);
   await expect(page.getByRole("textbox", { name: "Deliverables", exact: true })).toHaveValue("8 screens");
   await expect(page.locator(".point-superseded")).toHaveCount(0);
+});
+
+test("Resolve mode: a hedged reply shows Confirmed → Unclear in the change log", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("#req").fill("Website for my salon, 5 pages, budget ₹30,000.");
+  await analyse(page);
+  await expect(status(page)).toBeVisible();
+  await page.getByRole("textbox", { name: "Client reply" }).fill("Maybe the budget could go up to ₹45,000, not sure yet.");
+  await page.getByRole("button", { name: "Apply reply" }).click();
+  const hedged = page.locator(".changelog li", { hasText: "Unclear: ₹30,000 or ₹45,000?" });
+  await expect(hedged.locator(".tag")).toHaveText(["Confirmed", "Unclear"]);
+  await expect(hedged).toContainText("Confirmed → Unclear");
 });
 
 test("mobile tab bar jumps to the spec, the questions and the reply box", async ({ page, isMobile }) => {
