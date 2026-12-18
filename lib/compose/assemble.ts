@@ -1,6 +1,6 @@
 import type { DimensionId, Point, Question } from "../types";
 import { DIM, DIMENSIONS } from "../dimensions";
-import { APPROX_MONEY_WHY, triggerOn, vagueWords } from "../engine/rules";
+import { APPROX_MONEY_WHY, findVagueTerms, triggerOn, vagueWords } from "../engine/rules";
 
 const width = (p: Point) => p.quote!.end - p.quote!.start;
 const overlaps = (a: Point, b: Point) =>
@@ -14,7 +14,8 @@ const overlaps = (a: Point, b: Point) =>
  * - Same dimension + overlapping quote + different labels: Unclear wins. When in doubt, ask.
  *   Exception: a rules-Confirmed fact (exact words matched by code) whose words hold none of the LLM Unclear
  *   point's vague words or hedges. On the same words the LLM's doubt is dropped; on a wider phrase
- *   ("website" vs "Build a modern website") both stay and the Unclear point names its vague word.
+ *   ("website" vs "Build a simple website") both stay and the Unclear point names its vague word, unless every such
+ *   word is a look/feel word ("modern"): Design direction already asks about it, so the doubt is dropped.
  * - An approximate budget from the rules ("around ₹40,000") replaces any overlapping LLM point: one Confirmed point.
  */
 export function mergePoints(rules: Point[], llm: Point[], hedged = new Set<string>()): Point[] {
@@ -55,8 +56,11 @@ export function mergePoints(rules: Point[], llm: Point[], hedged = new Set<strin
           const uq = unclear.quote!;
           if (cq.start === uq.start && cq.end === uq.end) drop.add(unclear.id);
           else {
-            const named = vagueWords(uq.text).filter((s) => !(cq.start <= uq.start + s.start && uq.start + s.end <= cq.end)).map((s) => `“${s.text}”`);
-            if (named.length) unclear.why = `${named.join(" and ")} ${named.length > 1 ? "are" : "is"} not defined.`;
+            const outside = vagueWords(uq.text).filter((s) => !(cq.start <= uq.start + s.start && uq.start + s.end <= cq.end));
+            // Only look/feel words ("modern website"): the rules already flag each one as Design direction, so one flag, not two.
+            const style = new Set(findVagueTerms(uq.text).filter((v) => v.term.group === "style").map((v) => v.start));
+            if (unclear.dimension !== 5 && outside.length && outside.every((s) => style.has(s.start))) drop.add(unclear.id);
+            else if (outside.length) unclear.why = `${outside.map((s) => `“${s.text}”`).join(" and ")} ${outside.length > 1 ? "are" : "is"} not defined.`;
           }
           continue;
         }

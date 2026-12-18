@@ -113,14 +113,22 @@ describe("pipeline", () => {
     expect(failed.points.length).toBeGreaterThan(5);
   });
   it("an LLM Unclear point does not erase a fact the rules engine confirmed, but still raises a question", async () => {
-    const r = await analyze("Build a modern website quickly", {
-      propose: async () => [{ dimension: 1, label: "unclear", claim: "Project type", quote: "Build a modern website" }],
+    const r = await analyze("Build a simple website quickly", {
+      propose: async () => [{ dimension: 1, label: "unclear", claim: "Project type", quote: "Build a simple website" }],
     });
     const d1 = r.points.filter((p) => p.dimension === 1);
     expect(d1.find((p) => p.label === "confirmed")?.quote?.text).toBe("website");
     const doubt = d1.find((p) => p.label === "unclear" && p.source === "llm");
-    expect(doubt?.why).toBe("“modern” is not defined."); // names the word that makes it differ from “website”
+    expect(doubt?.why).toBe("“simple” is not defined."); // names the word that makes it differ from “website”
     expect(r.questions.some((q) => q.dimension === 1)).toBe(true);
+  });
+  it("a look/feel word is flagged once, as Design direction, not again on the project type", async () => {
+    const r = await analyze("Build a modern website quickly", {
+      propose: async () => [{ dimension: 1, label: "unclear", claim: "Project type", quote: "Build a modern website" }],
+    });
+    expect(r.points.filter((p) => p.dimension === 1).map((p) => [p.label, p.quote?.text])).toEqual([["confirmed", "website"]]);
+    expect(r.points.filter((p) => p.quote?.text.includes("modern")).map((p) => p.dimension)).toEqual([5]);
+    expect(r.questions.some((q) => q.dimension === 1)).toBe(false); // no second question about "modern"
   });
   it("an LLM Unclear point on the very words of a rules fact, with no vague word in them, is dropped", async () => {
     const r = await analyze("cheap ecommerce store urgently needed, 50 products", {

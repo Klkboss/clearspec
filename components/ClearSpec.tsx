@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { AnalysisResult, AuditResult, DimensionId, Label, Message, Point, ThreadKind } from "@/lib/types";
+import type { AnalysisResult, AuditResult, DimensionId, Label, Message, Point, Question, ThreadKind } from "@/lib/types";
 import { DIM, DIMENSIONS } from "@/lib/dimensions";
 import { MAX_INPUT } from "@/lib/analyze";
 import { analyzeInput, checkInput, defaultClient, MAX_THREAD, type ThreadOptions } from "@/lib/thread/analyze";
@@ -12,6 +12,7 @@ import {
   briefMarkdown,
   briefPlainText,
   composeBrief,
+  fieldText,
   composeChecklist,
   questionsMessage,
 } from "@/lib/compose/brief";
@@ -23,6 +24,7 @@ import { SAMPLES } from "./samples";
 import { IN_BROWSER, maskedOver, postOrLocal, tooShort } from "./api";
 import { useSessionSnapshot } from "./session";
 import { AuditForm, AuditView } from "./BriefAudit";
+import { GUIDE_SEEN, Guide, tip } from "./Guide";
 
 type Tab = "brief" | "checklist" | "questions";
 type MobileTab = "review" | "spec" | "ask" | "reply";
@@ -56,9 +58,13 @@ const MARK_TITLE = {
 /** The label a point has after each kind of change log entry ("open" shows Still open instead). */
 const AFTER_LABEL: Record<ChangeLogEntry["kind"], Label> = { upgraded: "confirmed", added: "confirmed", changed: "confirmed", removed: "superseded", hedged: "unclear", open: "unclear" };
 
-function Tag({ label }: { label: Label | "tbc" | "conflict" }) {
+function Tag({ label, focusable = true }: { label: Label | "tbc" | "conflict"; focusable?: boolean }) {
   const text = label === "tbc" ? TBC : label === "conflict" ? "Conflict" : LABEL_TEXT[label];
-  return <span className={`tag tag-${label}`}>{text}</span>;
+  return (
+    <span className={`tag tag-${label}`} {...(label === "tbc" ? {} : tip(label, focusable))}>
+      {text}
+    </span>
+  );
 }
 
 async function copy(text: string): Promise<boolean> {
@@ -120,6 +126,20 @@ export default function ClearSpec() {
   // Which screen shows. Results are kept when going back, so Forward (or a new tab of the same session) brings them back.
   const [view, setView] = useState<View>("start");
   const originalRef = useRef<HTMLDivElement>(null);
+  const [guide, setGuide] = useState(false);
+  useEffect(() => {
+    try {
+      if (!localStorage.getItem(GUIDE_SEEN)) setGuide(true);
+    } catch {
+      // Storage blocked: skip the guide rather than show it on every visit.
+    }
+  }, []);
+  function closeGuide() {
+    setGuide(false);
+    try {
+      localStorage.setItem(GUIDE_SEEN, "1");
+    } catch {}
+  }
 
   useSessionSnapshot(
     "page-v2", // v2: change log entries carry reply offsets
@@ -382,6 +402,14 @@ export default function ClearSpec() {
     URL.revokeObjectURL(a.href);
   }
 
+  function printSpec() {
+    // Chrome names the saved PDF after the page title.
+    const t = document.title;
+    document.title = "project-spec";
+    print();
+    document.title = t;
+  }
+
   const byLabel = (l: Label) => points.filter((p) => p.label === l);
   const REVIEW_ORDER: Label[] = ["unclear", "confirmed", "superseded", "missing"];
   const isHovered = (ids: string[]) => ids.some((id) => hover.includes(id));
@@ -461,6 +489,11 @@ export default function ClearSpec() {
         })),
     );
   const title = fields.find((f) => f.dimension === 1)?.values[0] ?? "Client request";
+  /** What a question asks about, as its review label: "Unclear", "Conflict"… */
+  const qLabel = (q: Question) => {
+    const lead = points.find((p) => q.pointIds.includes(p.id));
+    return lead && isConflict(lead) ? "Conflict" : lead ? LABEL_TEXT[lead.label] : "Open";
+  };
   const footer = (
     <footer className="foot">
       ClearSpec · Team Nova · The AI only proposes points; code checks every quote against your request, and the spec
@@ -502,16 +535,29 @@ export default function ClearSpec() {
                 </div>
               </div>
             </div>
-            <button type="button" onClick={backToStart} disabled={resolving}>
-              New request
+            <div className="top-actions">
+              <button type="button" className="link guide-link" onClick={() => setGuide(true)}>
+              Show guide
             </button>
+              <button type="button" onClick={backToStart} disabled={resolving}>
+                New request
+              </button>
+            </div>
           </>
         ) : view === "audit" && audit ? (
-          <button type="button" onClick={backToStart}>
-            New audit
-          </button>
+          <div className="top-actions">
+            <button type="button" className="link guide-link" onClick={() => setGuide(true)}>
+              Show guide
+            </button>
+            <button type="button" onClick={backToStart}>
+              New audit
+            </button>
+          </div>
         ) : (
           <nav className="toplinks">
+            <button type="button" className="link guide-link" onClick={() => setGuide(true)}>
+              Show guide
+            </button>
             <a href="#how">How it works</a>
             <a href="/evaluation">Evaluation</a>
             <a href={REPO_URL}>GitHub</a>
@@ -565,9 +611,11 @@ export default function ClearSpec() {
               {/* Locked while a check runs, so its result can't land on the other mode. */}
               <button type="button" role="tab" aria-selected={!auditMode} disabled={loading || auditBusy} onClick={() => setAuditMode(false)}>
                 Mark up a request
+                <span className="mode-desc">Find what the client said, left vague or never mentioned.</span>
               </button>
               <button type="button" role="tab" aria-selected={auditMode} disabled={loading || auditBusy} onClick={() => setAuditMode(true)}>
                 Audit a brief
+                <span className="mode-desc">Check a written brief line by line against the client&apos;s words.</span>
               </button>
             </div>
             {auditMode ? (
@@ -747,13 +795,13 @@ export default function ClearSpec() {
                   </h2>
                 </div>
                 <p className="counts">
-                  <span className="tag tag-confirmed">{counts.confirmed} confirmed</span>{" "}
-                  <span className="tag tag-unclear">{counts.unclear} unclear</span>{" "}
-                  <span className="tag tag-missing">{counts.missing} missing</span>
+                  <span className="tag tag-confirmed" {...tip("confirmed")}>{counts.confirmed} confirmed</span>{" "}
+                  <span className="tag tag-unclear" {...tip("unclear")}>{counts.unclear} unclear</span>{" "}
+                  <span className="tag tag-missing" {...tip("missing")}>{counts.missing} missing</span>
                   {counts.superseded > 0 && (
                     <>
                       {" "}
-                      <span className="tag tag-superseded">{counts.superseded} superseded</span>
+                      <span className="tag tag-superseded" {...tip("superseded")}>{counts.superseded} superseded</span>
                     </>
                   )}
                 </p>
@@ -1010,7 +1058,7 @@ export default function ClearSpec() {
                     <h2 className="spec-title">Checklist</h2>
                     <p className="muted small">Deliverables the client actually stated.</p>
                     {checklist.length === 0 ? (
-                      <p className="tbc-box">No deliverables are confirmed yet. Send the questions first.</p>
+                      <p className="tbc-box">No deliverables are confirmed yet. Send the questions, or add what the client told you in the review notes.</p>
                     ) : (
                       <ul className="checklist">
                         {checklist.map((c) => (
@@ -1029,23 +1077,20 @@ export default function ClearSpec() {
                   <>
                     <h2 className="spec-title">Questions for the client</h2>
                     <p className="muted small">Ranked by what blocks your estimate. P1 blocks scope or the estimate · P2 affects cost · P3 is a preference.</p>
-                    {questions.length === 0 && <p className="tbc-box">No open questions: nothing in the review is unclear or missing.</p>}
+                    {questions.length === 0 && <p className="tbc-box">No questions: everything is confirmed. Download the spec and send it to the client.</p>}
                     <ol className="qlist">
-                      {questions.map((q, i) => {
-                        const lead = points.find((p) => q.pointIds.includes(p.id));
-                        return (
-                          <li key={q.id}>
-                            <span className="q-num">{String(i + 1).padStart(2, "0")}</span>
-                            <span className={`prio p${q.priority}`}>P{q.priority}</span>
-                            <div>
-                              <p className="q-text">{q.text}</p>
-                              <p className="q-meta">
-                                {lead && isConflict(lead) ? "Conflict" : lead ? LABEL_TEXT[lead.label] : "Open"} · {DIM[q.dimension].briefField}
-                              </p>
-                            </div>
-                          </li>
-                        );
-                      })}
+                      {questions.map((q, i) => (
+                        <li key={q.id}>
+                          <span className="q-num">{String(i + 1).padStart(2, "0")}</span>
+                          <span className={`prio p${q.priority}`}>P{q.priority}</span>
+                          <div>
+                            <p className="q-text">{q.text}</p>
+                            <p className="q-meta">
+                              {qLabel(q)} · {DIM[q.dimension].briefField}
+                            </p>
+                          </div>
+                        </li>
+                      ))}
                     </ol>
                     <label className="eyebrow" htmlFor="msg">
                       Message to send (editable)
@@ -1076,6 +1121,9 @@ export default function ClearSpec() {
                     <button type="button" onClick={download}>
                       Download .md
                     </button>
+                    <button type="button" onClick={printSpec}>
+                      Download PDF
+                    </button>
                     {Object.keys(overrides).length > 0 && (
                       <button type="button" className="link" onClick={() => setOverrides({})}>
                         Reset edits
@@ -1093,6 +1141,16 @@ export default function ClearSpec() {
                     <button className="primary" type="button" onClick={() => doCopy(message, "Questions")}>
                       Copy questions
                     </button>
+                    {message.trim() && (
+                      <>
+                        <a className="btn" href={`https://wa.me/?text=${encodeURIComponent(message)}`} target="_blank" rel="noopener noreferrer">
+                          Send on WhatsApp
+                        </a>
+                        <a className="btn" href={`mailto:?subject=${encodeURIComponent(`Questions about your project: ${title}`)}&body=${encodeURIComponent(message)}`}>
+                          Send by email
+                        </a>
+                      </>
+                    )}
                     {messageEdited && (
                       <button type="button" className="link" onClick={() => setMessageEdited(false)}>
                         Reset edits
@@ -1119,12 +1177,63 @@ export default function ClearSpec() {
               </button>
             ))}
           </nav>
+
+          {/* Download PDF prints this instead of the app (see @media print): the spec, checklist, questions and change log. */}
+          <article className="print-only">
+            <h2>Project spec · draft</h2>
+            <p className="print-note">Built only from details the client stated or that you confirmed. “{TBC}” needs the client&apos;s answer.</p>
+            <table>
+              <tbody>
+                {fields.map((f) => (
+                  <tr key={f.dimension}>
+                    <th>{f.field}</th>
+                    <td>
+                      {fieldText(f)}
+                      {(f.override || f.values.length > 0) && (
+                        <span className="print-label">
+                          {" "}
+                          [{f.override ? "Edited by you" : f.byYou ? "Confirmed by you" : f.fromReply ? "From client reply" : "From request"}]
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <h3>Deliverables checklist</h3>
+            <ul>
+              {checklist.length ? checklist.map((c) => <li key={c.id}>☐ {c.text}</li>) : <li>☐ {TBC}</li>}
+            </ul>
+            <h3>Questions for the client</h3>
+            {questions.length ? (
+              <ol>
+                {questions.map((q) => (
+                  <li key={q.id}>
+                    {q.text} <span className="print-label">[P{q.priority} · {qLabel(q)} · {DIM[q.dimension].briefField}]</span>
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p>No questions: everything is confirmed.</p>
+            )}
+            {changeLog.length > 0 && (
+              <>
+                <h3>Changes from the client&apos;s reply</h3>
+                <ul>
+                  {changeLog.map((c, i) => (
+                    <li key={i}>{logLine(c)}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </article>
         </>
       )}
 
       {!reviewing && footer}
 
       <div role="status">{toast && <div className="toast">{toast.text}</div>}</div>
+      {guide && <Guide onClose={closeGuide} />}
       {ask && (
         <ConfirmDialog
           message={ask.message}
@@ -1222,7 +1331,7 @@ function PointRow({
         onBlur={() => onHover(false)}
       >
         <div className="point-head">
-          <Tag label={conflict ? "conflict" : p.label} />
+          <Tag label={conflict ? "conflict" : p.label} focusable={false} />
           <span className="point-dim">{dim.briefField}</span>
         </div>
         {editing ? (
