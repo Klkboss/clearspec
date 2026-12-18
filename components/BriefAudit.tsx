@@ -8,6 +8,7 @@ import { maskPII } from "@/lib/pii";
 import { maskedOver, postOrLocal, tooShort } from "./api";
 import { useSessionSnapshot } from "./session";
 import { AUDIT_SAMPLE } from "./samples";
+import { tip } from "./Guide";
 
 // Same proofreading marks as the request view: solid = supported, wavy amber = assumed, wavy red = contradicted.
 const MARK: Record<AuditLabel, string> = { supported: "confirmed", assumed: "unclear", contradicted: "conflict" };
@@ -209,9 +210,9 @@ export function AuditView({
               </h2>
             </div>
             <p className="counts">
-              <span className="tag tag-confirmed">{counts.supported} supported</span>{" "}
-              <span className="tag tag-unclear">{counts.assumed} assumed</span>{" "}
-              <span className="tag tag-missing">{counts.contradicted} contradicted</span>
+              <span className="tag tag-confirmed" {...tip("supported")}>{counts.supported} supported</span>{" "}
+              <span className="tag tag-unclear" {...tip("assumed")}>{counts.assumed} assumed</span>{" "}
+              <span className="tag tag-missing" {...tip("contradicted")}>{counts.contradicted} contradicted</span>
             </p>
           </div>
 
@@ -258,6 +259,7 @@ export function AuditView({
             </section>
 
             <section className="notes" aria-label="Line notes">
+              {labelled.length === 0 && <p className="tbc-box">No lines to check. Start a new audit and paste a brief with one requirement per line.</p>}
               {ORDER.flatMap((l) => labelled.filter((i) => i.label === l)).map((it) => (
                 <div
                   key={it.id}
@@ -278,7 +280,9 @@ export function AuditView({
                     }}
                   >
                     <div className="point-head">
-                      <span className={`tag tag-${TAG[it.label!]}`}>{TEXT[it.label!]}</span>
+                      <span className={`tag tag-${TAG[it.label!]}`} {...tip(it.label!, false)}>
+                        {TEXT[it.label!]}
+                      </span>
                       {it.source === "llm" && <span className="src">AI, quote verified</span>}
                     </div>
                     <p className="point-claim">{it.text}</p>

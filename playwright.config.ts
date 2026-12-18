@@ -12,6 +12,8 @@ export default defineConfig({
     baseURL: "http://localhost:3000",
     permissions: ["clipboard-read", "clipboard-write"],
     trace: "retain-on-failure",
+    // The first-run guide is already seen, so it doesn't cover the page; e2e/guide.e2e.ts starts without this.
+    storageState: { cookies: [], origins: [{ origin: "http://localhost:3000", localStorage: [{ name: "clearspec:guide-seen", value: "1" }] }] },
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
