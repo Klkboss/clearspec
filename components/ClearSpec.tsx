@@ -513,7 +513,7 @@ export default function ClearSpec() {
         ) : (
           <nav className="toplinks">
             <a href="#how">How it works</a>
-            <a href={`${REPO_URL}#evaluation`}>Evaluation</a>
+            <a href="/evaluation">Evaluation</a>
             <a href={REPO_URL}>GitHub</a>
           </nav>
         )}
@@ -898,8 +898,14 @@ export default function ClearSpec() {
                       {changeLog.map((c, i) => (
                         <li key={i}>
                           <span>
-                            {c.beforeLabel && <><Tag label={c.beforeLabel} /> → </>}
-                            {c.kind === "open" ? <span className="tag tag-tbc">Still open</span> : <Tag label={AFTER_LABEL[c.kind]} />}
+                            {c.kind === "changed" || c.kind === "removed" ? (
+                              <span className={`tag tag-${c.kind === "changed" ? "confirmed" : "tbc"}`}>{c.kind === "changed" ? "Changed" : "Removed"}</span>
+                            ) : (
+                              <>
+                                {c.beforeLabel && <><Tag label={c.beforeLabel} /> → </>}
+                                {c.kind === "open" ? <span className="tag tag-tbc">Still open</span> : <Tag label={AFTER_LABEL[c.kind]} />}
+                              </>
+                            )}
                           </span>
                           <span>
                             <button type="button" className="link" onClick={() => selectPoint(c.pointId)}>
