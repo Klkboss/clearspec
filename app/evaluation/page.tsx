@@ -112,7 +112,9 @@ const FEATURES: Feature[] = [
     title: "Resolve",
     what: "Paste the client's reply to your questions: answers close open points and every change is logged.",
     dev: "resolve",
+    heldout: "resolve-heldout",
     devCommit: { sha: "7f5304a", labelsFirst: true },
+    heldoutCommit: "98dae2a",
     gates: [
       { match: "Reply quotes not exact", name: "Reply quotes not exact", plain: "A change backed by words that are not exactly in the reply." },
       { match: "Existing points changed with no gold effect", name: "False supersessions", plain: "A point changed though the reply did not change it." },
@@ -298,8 +300,9 @@ function RealWorld() {
         </>
       ) : (
         <p className="placeholder">
-          Not measured yet. Every set above was written by the team that wrote the rules. Real, anonymised requests from
-          freelancers will go in <code>eval/realworld.json</code>; their results appear here once that set is run.
+          Not collected in Round 3; see the <a href={`${REPO_URL}#roadmap`}>roadmap</a>. Every set above was written by the
+          team that wrote the rules. Real, anonymised requests from freelancers will go in <code>eval/realworld.json</code>,
+          and their results will appear here once that set is run.
         </p>
       )}
     </section>
@@ -335,10 +338,11 @@ export default function EvaluationPage() {
         <p className="lede">
           Every feature is scored against cases a person labelled by hand: for each request, brief, thread or reply, what
           should come out Confirmed, Unclear, Missing, Supported, Assumed, Contradicted or replaced. The <strong>dev set</strong>{" "}
-          is what we improve the rules against. The <strong>held-out set</strong> is frozen when it is committed: nobody
-          tunes the rules or the AI prompt against it, so it shows how ClearSpec does on cases it was not built around. For
-          Threads and Resolve, the labels were committed before any of the code they test ({commit("901af2d")},{" "}
-          {commit("7f5304a")}), so the code could not shape the answers. Each set runs twice: <strong>rules only</strong>{" "}
+          is what we improve the rules against. The <strong>held-out sets</strong> are frozen and never edited after their
+          first commit, and their labels were written before any run of those sets: nobody tunes the rules or the AI prompt
+          against them, so they show how ClearSpec does on cases it was not built around. The Threads and Resolve dev labels
+          were committed before their code ({commit("901af2d")}, {commit("7f5304a")}), so the code could not shape the
+          answers. Each set runs twice: <strong>rules only</strong>{" "}
           (no AI, what CI checks on every push) and <strong>AI + rules</strong> (the AI proposes, code checks every quote).
           The <strong>safety gates</strong> count the mistakes that would make a spec dishonest, such as a “Confirmed” fact
           the client never wrote; they must be 0. The other metrics are percentages of the labelled items found; a target
